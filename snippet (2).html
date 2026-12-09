@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>嶺南中學 STEAM 開放日 — QR Code 實景追蹤 AR</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.3.1/dist/jsQR.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif; }
+    html, body { background-color: #0f172a !important; color: #f8fafc; width: 100vw; height: 100dvh; overflow: hidden; position: relative; user-select: none; border: none !important; outline: none !important; }
+
+    #cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+    #ar-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+    #hud-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+
+    header {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+      padding: 10px 14px !important; background: linear-gradient(180deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0) 100%);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand h1 { font-size: 0.98rem; font-weight: 800; color: #38bdf8; }
+    .brand p { font-size: 0.78rem; color: #cbd5e1; margin-top: 2px !important; }
+    .badge {
+      padding: 5px 10px !important; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+      background: rgba(15, 23, 42, 0.75); border: 1px solid #475569; color: #cbd5e1;
+    }
+    .badge.locked { background: rgba(5, 150, 105, 0.85); border-color: #34d399; color: #fff; }
+    .badge.waiting { background: rgba(245, 158, 11, 0.85); border-color: #fbbf24; color: #fff; animation: pulse 1.5s infinite; }
+
+    .controls {
+      position: absolute; bottom: 20px; left: 12px; right: 12px; z-index: 10;
+      display: flex; flex-direction: column; gap: 8px; align-items: center;
+    }
+    .ctrl-bar {
+      display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(8px);
+      padding: 8px 14px !important; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .ctrl-btn {
+      background: #1e293b; color: #f8fafc; border: 1px solid #475569;
+      padding: 7px 12px !important; border-radius: 999px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+    .ctrl-btn.active { background: #2563eb; border-color: #60a5fa; }
+    .slider-wrap { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #cbd5e1; }
+    input[type="range"] { width: 85px; accent-color: #38bdf8; }
+
+    #start-overlay {
+      position: absolute; inset: 0; z-index: 20; background: rgba(15, 23, 42, 0.94);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px !important; text-align: center;
+    }
+    #start-overlay h2 { font-size: 1.25rem; color: #38bdf8; margin-bottom: 8px !important; }
+    #start-overlay p { font-size: 0.9rem; color: #cbd5e1; max-width: 320px; line-height: 1.5; margin-bottom: 20px !important; }
+    .start-btn {
+      background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
+      border: none; border-radius: 999px; padding: 14px 28px !important;
+      font-size: 1rem; font-weight: 800; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.45); cursor: pointer;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+  </style>
+</head>
+<body>
+
+  <video id="cam-video" autoplay muted playsinline></video>
+  <canvas id="ar-canvas"></canvas>
+  <canvas id="hud-canvas"></canvas>
+
+  <header>
+    <div class="brand">
+      <h1>嶺南中學 STEAM 開放日</h1>
+      <p id="model-status">正在讀取您專屬的 3D 作品...</p>
+    </div>
+    <div id="track-badge" class="badge">🔍 請對準卡片 QR Code</div>
+  </header>
+
+  <div class="controls">
+    <div class="ctrl-bar">
+      <div class="slider-wrap">
+        <span>大小</span>
+        <input type="range" id="scale-slider" min="0.5" max="3.5" step="0.1" value="1.5">
+      </div>
+      <button type="button" id="pose-btn" class="ctrl-btn">🔄 立姿：企於卡面</button>
+      <button type="button" id="pin-btn" class="ctrl-btn">📌 定格拍照</button>
+    </div>
+  </div>
+
+  <div id="start-overlay">
+    <h2>📱 開啟實景 QR Code 追蹤</h2>
+    <p>授權開啟相機後，將鏡頭對準金屬卡或貼紙上的 QR Code，您的專屬 3D 作品便會固定在卡片上！</p>
+    <button type="button" id="start-btn" class="start-btn">📷 點擊啟動 AR 相機</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    // 🔧 必改：請從 maker.html 藍色提示框複製您的真實 Supabase 儲存桶網址貼入此處（結尾不要加 /）
+    const MODEL_BASE_URL = 'https://您的專案ID.supabase.co/storage/v1/object/public/models';
+
+    const video = document.getElementById('cam-video');
+    const arCanvas = document.getElementById('ar-canvas');
+    const hudCanvas = document.getElementById('hud-canvas');
+    const hudCtx = hudCanvas.getContext('2d');
+    const statusEl = document.getElementById('model-status');
+    const badgeEl = document.getElementById('track-badge');
+    const overlay = document.getElementById('start-overlay');
+    const startBtn = document.getElementById('start-btn');
+    const scaleSlider = document.getElementById('scale-slider');
+    const poseBtn = document.getElementById('pose-btn');
+    const pinBtn = document.getElementById('pin-btn');
+
+    const safeIdPattern = new RegExp('^[a-zA-Z0-9_-]+$');
+    function sanitizeId(raw) {
+      return safeIdPattern.test(raw || '') ? raw : '001';
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    let currentId = sanitizeId(params.get('id') || '001');
+
+    // ---------------- Three.js 場景設定 ----------------
+    const FOV_DEG = 60;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(FOV_DEG, window.innerWidth / window.innerHeight, 0.05, 100);
+    const renderer = new THREE.WebGLRenderer({ canvas: arCanvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 2.0);
+    dirLight1.position.set(2, 4, 5);
+    scene.add(dirLight1);
+    const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 1.0);
+    dirLight2.position.set(-3, -2, 3);
+    scene.add(dirLight2);
+
+    const markerGroup = new THREE.Group();
+    markerGroup.visible = false;
+    scene.add(markerGroup);
+
+    const ringGeo = new THREE.RingGeometry(0.45, 0.52, 36);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
+    markerGroup.add(new THREE.Mesh(ringGeo, ringMat));
+
+    const orientGroup = new THREE.Group();
+    let standOnCard = true;
+    orientGroup.rotation.x = Math.PI / 2;
+    markerGroup.add(orientGroup);
+
+    const scaleGroup = new THREE.Group();
+    scaleGroup.scale.setScalar(parseFloat(scaleSlider.value));
+    orientGroup.add(scaleGroup);
+
+    const spinGroup = new THREE.Group();
+    scaleGroup.add(spinGroup);
+
+    const gltfLoader = new GLTFLoader();
+    let loadingId = null;
+    let syncTimer = null;
+    let isModelReady = false;
+
+    function loadModel(id) {
+      if (loadingId === id) return;
+      if (MODEL_BASE_URL.includes('您的專案ID')) {
+        statusEl.textContent = '⚠️ 請先在 index.html 第 90 行填入真實的 Supabase MODEL_BASE_URL';
+        return;
+      }
+      loadingId = id;
+      currentId = id;
+      isModelReady = false;
+      statusEl.textContent = `⏳ 正在載入作品 #${id}.glb ...`;
+
+      // 加上時間戳參數防瀏覽器快取舊版模型
+      gltfLoader.load(
+        `${MODEL_BASE_URL}/${id}.glb?t=${Date.now()}`,
+        (gltf) => {
+          if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+          spinGroup.clear();
+          const model = gltf.scene;
+
+          const box = new THREE.Box3().setFromObject(model);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const normScale = 1.0 / maxDim;
+
+          model.scale.setScalar(normScale);
+          model.position.set(
+            -center.x * normScale,
+            -box.min.y * normScale,
+            -center.z * normScale
+          );
+
+          spinGroup.add(model);
+          isModelReady = true;
+          statusEl.textContent = `✅ 作品 #${id} 已就緒 ｜ 對準 QR Code 即可顯示`;
+          badgeEl.textContent = '🔍 請對準卡片 QR Code';
+          badgeEl.className = 'badge';
+        },
+        undefined,
+        () => {
+          loadingId = null;
+          isModelReady = false;
+          statusEl.textContent = `🎨 AI 正在為您雕刻作品 #${id}，請稍候...`;
+          badgeEl.textContent = '⏳ AI 生成中（每 6 秒自動同步）';
+          badgeEl.className = 'badge waiting';
+
+          if (syncTimer) clearTimeout(syncTimer);
+          syncTimer = setTimeout(() => {
+            loadModel(id);
+          }, 6000);
+        }
+      );
+    }
+
+    loadModel(currentId);
+
+    scaleSlider.addEventListener('input', () => {
+      scaleGroup.scale.setScalar(parseFloat(scaleSlider.value));
+    });
+
+    poseBtn.addEventListener('click', () => {
+      standOnCard = !standOnCard;
+      orientGroup.rotation.x = standOnCard ? Math.PI / 2 : 0;
+      poseBtn.textContent = standOnCard ? '🔄 立姿：企於卡面' : '🔄 立姿：貼齊正面';
+    });
+
+    let isPinned = false;
+    pinBtn.addEventListener('click', () => {
+      if (!isModelReady) return;
+      isPinned = !isPinned;
+      pinBtn.classList.toggle('active', isPinned);
+      pinBtn.textContent = isPinned ? '📌 已定格（點此恢復追蹤）' : '📌 定格拍照';
+      if (isPinned) {
+        markerGroup.visible = true;
+        if (markerGroup.position.lengthSq() === 0) {
+          markerGroup.position.set(0, -0.1, -3.2);
+          markerGroup.quaternion.identity();
+        }
+      }
+    });
+
+    function onResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      hudCanvas.width = w;
+      hudCanvas.height = h;
+    }
+    window.addEventListener('resize', onResize);
+    onResize();
+
+    // ---------------- 平面單應性矩陣 (Homography) 3D 姿態解算 ----------------
+    function solveLinear8x8(A, b) {
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        let maxRow = i;
+        for (let k = i + 1; k < n; k++) {
+          if (Math.abs(A.at(k).at(i)) > Math.abs(A.at(maxRow).at(i))) maxRow = k;
+        }
+        if (Math.abs(A.at(maxRow).at(i)) < 1e-10) return null;
+
+        const tmpRow = A.at(i);
+        A.splice(i, 1, A.at(maxRow));
+        A.splice(maxRow, 1, tmpRow);
+
+        const tmpVal = b.at(i);
+        b.splice(i, 1, b.at(maxRow));
+        b.splice(maxRow, 1, tmpVal);
+
+        const pivot = A.at(i).at(i);
+        for (let j = i; j < n; j++) A.at(i).splice(j, 1, A.at(i).at(j) / pivot);
+        b.splice(i, 1, b.at(i) / pivot);
+
+        for (let k = 0; k < n; k++) {
+          if (k === i) continue;
+          const factor = A.at(k).at(i);
+          for (let j = i; j < n; j++) {
+            A.at(k).splice(j, 1, A.at(k).at(j) - factor * A.at(i).at(j));
+          }
+          b.splice(k, 1, b.at(k) - factor * b.at(i));
+        }
+      }
+      return b;
+    }
+
+    const modelCorners = Array.of(
+      Array.of(-0.5,  0.5),
+      Array.of( 0.5,  0.5),
+      Array.of( 0.5, -0.5),
+      Array.of(-0.5, -0.5)
+    );
+
+    function computePoseFromCorners(screenPts, sw, sh) {
+      const fy = (sh / 2) / Math.tan(THREE.MathUtils.degToRad(FOV_DEG) / 2);
+      const fx = fy;
+      const cx = sw / 2;
+      const cy = sh / 2;
+
+      const A = Array.of();
+      const b = Array.of();
+      for (let i = 0; i < 4; i++) {
+        const mc = modelCorners.at(i);
+        const X = mc.at(0);
+        const Y = mc.at(1);
+        const sp = screenPts.at(i);
+        const un = (sp.x - cx) / fx;
+        const vn = (sp.y - cy) / fy;
+        A.push(Array.of(X, Y, 1, 0, 0, 0, -un * X, -un * Y));
+        b.push(un);
+        A.push(Array.of(0, 0, 0, X, Y, 1, -vn * X, -vn * Y));
+        b.push(vn);
+      }
+
+      const h = solveLinear8x8(A, b);
+      if (!h) return null;
+
+      const c1 = new THREE.Vector3(h.at(0), h.at(3), h.at(6));
+      const c2 = new THREE.Vector3(h.at(1), h.at(4), h.at(7));
+      const c3 = new THREE.Vector3(h.at(2), h.at(5), 1);
+
+      const n1 = c1.length();
+      const n2 = c2.length();
+      if (n1 < 1e-6 || n2 < 1e-6) return null;
+
+      const scale = (n1 + n2) * 0.5;
+      const a = c1.clone().divideScalar(n1);
+      const d = c2.clone().divideScalar(n2);
+
+      const u1 = a.clone().add(d);
+      const u2 = a.clone().sub(d);
+      if (u1.lengthSq() < 1e-6 || u2.lengthSq() < 1e-6) return null;
+      u1.normalize();
+      u2.normalize();
+
+      const invSqrt2 = Math.SQRT1_2;
+      const r1 = u1.clone().add(u2).multiplyScalar(invSqrt2);
+      const r2 = u1.clone().sub(u2).multiplyScalar(invSqrt2);
+      const r3 = new THREE.Vector3().crossVectors(r1, r2).normalize();
+      const t = c3.divideScalar(scale);
+
+      r1.set(r1.x, -r1.y, -r1.z);
+      r2.set(r2.x, -r2.y, -r2.z);
+      r3.set(r3.x, -r3.y, -r3.z);
+      const pos = new THREE.Vector3(t.x, -t.y, -t.z);
+
+      const rotMat = new THREE.Matrix4().makeBasis(r1, r2, r3);
+      const quat = new THREE.Quaternion().setFromRotationMatrix(rotMat);
+      return { pos, quat };
+    }
+
+    // ---------------- 相機串流與即時 QR 掃描迴圈 ----------------
+    const scanCanvas = document.createElement('canvas');
+    const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+
+    const targetPos = new THREE.Vector3();
+    const targetQuat = new THREE.Quaternion();
+    let hasEverTracked = false;
+    let lastSeenTime = 0;
+    let frameCount = 0;
+
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+        overlay.style.display = 'none';
+      } catch (err) {
+        overlay.style.display = 'flex';
+        startBtn.textContent = '📷 重新授權開啟相機';
+      }
+    }
+
+    startBtn.addEventListener('click', startCamera);
+    startCamera();
+
+    function drawCornerBox(pts) {
+      hudCtx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+      if (!pts) return;
+      hudCtx.strokeStyle = isModelReady ? '#34d399' : '#f59e0b';
+      hudCtx.lineWidth = 3;
+      hudCtx.beginPath();
+      pts.forEach((pt, idx) => {
+        if (idx === 0) hudCtx.moveTo(pt.x, pt.y);
+        else hudCtx.lineTo(pt.x, pt.y);
+      });
+      hudCtx.closePath();
+      hudCtx.stroke();
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      frameCount++;
+      spinGroup.rotation.y += 0.01;
+
+      if (!isPinned && video.readyState >= video.HAVE_ENOUGH_DATA && frameCount % 2 === 0) {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (vw > 0 && vh > 0) {
+          const cw = Math.min(480, vw);
+          const ch = Math.round((vh / vw) * cw);
+          if (scanCanvas.width !== cw || scanCanvas.height !== ch) {
+            scanCanvas.width = cw;
+            scanCanvas.height = ch;
+          }
+          scanCtx.drawImage(video, 0, 0, cw, ch);
+          const imgData = scanCtx.getImageData(0, 0, cw, ch);
+          const code = window.jsQR(imgData.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+
+          if (code && code.location) {
+            try {
+              const scannedUrl = new URL(code.data);
+              const scannedId = scannedUrl.searchParams.get('id');
+              if (scannedId && sanitizeId(scannedId) !== currentId) {
+                loadModel(sanitizeId(scannedId));
+              }
+            } catch (_) {}
+
+            const sw = window.innerWidth;
+            const sh = window.innerHeight;
+            const coverScale = Math.max(sw / cw, sh / ch);
+            const ox = (sw - cw * coverScale) * 0.5;
+            const oy = (sh - ch * coverScale) * 0.5;
+
+            const loc = code.location;
+            const screenPts = Array.of(
+              { x: loc.topLeftCorner.x * coverScale + ox,     y: loc.topLeftCorner.y * coverScale + oy },
+              { x: loc.topRightCorner.x * coverScale + ox,    y: loc.topRightCorner.y * coverScale + oy },
+              { x: loc.bottomRightCorner.x * coverScale + ox, y: loc.bottomRightCorner.y * coverScale + oy },
+              { x: loc.bottomLeftCorner.x * coverScale + ox,  y: loc.bottomLeftCorner.y * coverScale + oy }
+            );
+
+            const pose = computePoseFromCorners(screenPts, sw, sh);
+            if (pose && isModelReady) {
+              targetPos.copy(pose.pos);
+              targetQuat.copy(pose.quat);
+              if (!hasEverTracked || !markerGroup.visible) {
+                markerGroup.position.copy(targetPos);
+                markerGroup.quaternion.copy(targetQuat);
+                hasEverTracked = true;
+              }
+              markerGroup.visible = true;
+              lastSeenTime = now;
+              badgeEl.textContent = `🟢 已鎖定 #${currentId}`;
+              badgeEl.className = 'badge locked';
+              drawCornerBox(screenPts);
+            } else if (!isModelReady) {
+              drawCornerBox(screenPts);
+            }
+          } else {
+            drawCornerBox(null);
+            if (now - lastSeenTime > 1800) {
+              markerGroup.visible = false;
+              if (isModelReady) {
+                badgeEl.textContent = '🔍 請對準卡片 QR Code';
+                badgeEl.className = 'badge';
+              }
+            }
+          }
+        }
+      } else if (isPinned && isModelReady) {
+        drawCornerBox(null);
+        badgeEl.textContent = `📌 已定格 #${currentId}`;
+        badgeEl.className = 'badge locked';
+      }
+
+      if (markerGroup.visible && !isPinned && isModelReady) {
+        markerGroup.position.lerp(targetPos, 0.35);
+        markerGroup.quaternion.slerp(targetQuat, 0.35);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
