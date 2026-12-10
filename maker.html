@@ -3,48 +3,60 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AR 攤位工作台 — GitHub Pages × Supabase</title>
+  <title>501室 AR 攤位工作台 — 雙線隊列升級版</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif; }
     html, body { background-color: #f1f5f9 !important; margin: 0 !important; padding: 0 !important; border: none !important; color: #1e293b; }
-    body { padding: 24px 16px !important; }
-    .card { max-width: 560px; margin: 0 auto; background: #ffffff; padding: 24px; border-radius: 14px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); }
-    h2 { margin: 0 0 6px; color: #0f172a; font-size: 1.3rem; }
-    .sub { margin: 0 0 16px; color: #64748b; font-size: 0.86rem; }
+    body { padding: 20px 14px !important; }
+    .card { max-width: 620px; margin: 0 auto; background: #ffffff; padding: 22px; border-radius: 14px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); }
+    h2 { margin: 0 0 4px; color: #0f172a; font-size: 1.28rem; }
+    .sub { margin: 0 0 14px; color: #64748b; font-size: 0.85rem; }
 
-    details { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
-    summary { font-weight: 700; cursor: pointer; color: #334155; font-size: 0.92rem; }
-    .hint-box { margin-top: 10px; padding: 8px 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; font-size: 0.8rem; color: #1e40af; word-break: break-all; }
+    details { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
+    summary { font-weight: 700; cursor: pointer; color: #334155; font-size: 0.9rem; }
+    .warn-box { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 8px 12px; font-size: 0.82rem; color: #92400e; font-weight: 700; margin-bottom: 12px; }
 
-    .sec-title { font-size: 1rem; font-weight: 800; color: #0f172a; border-left: 4px solid #2563eb; padding-left: 8px; margin: 18px 0 10px; }
+    .sec-title { font-size: 0.98rem; font-weight: 800; color: #0f172a; border-left: 4px solid #2563eb; padding-left: 8px; margin: 16px 0 10px; }
 
-    label { display: block; font-weight: 700; margin: 8px 0 5px; font-size: 0.88rem; color: #334155; }
-    input[type="text"], input[type="password"], input[type="file"] {
-      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; background: #fff;
+    label { display: block; font-weight: 700; margin: 8px 0 4px; font-size: 0.86rem; color: #334155; }
+    input[type="text"], input[type="password"] {
+      width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; background: #fff;
     }
-    input[type="file"] { cursor: pointer; background: #f8fafc; }
 
     .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-    button, .btn-link {
-      flex: 1; padding: 12px 14px; border: none; border-radius: 8px;
-      font-size: 0.95rem; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none;
+    button {
+      flex: 1; padding: 11px 14px; border: none; border-radius: 8px;
+      font-size: 0.92rem; font-weight: 700; cursor: pointer; text-align: center;
     }
-    .btn-next { background: #f59e0b; color: #fff; flex: 0 0 auto; }
     .btn-print { background: #059669; color: #fff; }
-    .btn-dl { background: #475569; color: #fff; }
-    .btn-test { background: #e0f2fe; color: #0369a1; display: block; margin-top: 8px; font-size: 0.88rem; padding: 9px; word-break: break-all; }
-    button:active, .btn-link:active { transform: scale(0.98); }
-
-    #msg { margin-top: 8px; font-size: 0.88rem; font-weight: 700; line-height: 1.45; min-height: 1.3em; }
+    .btn-next { background: #2563eb; color: #fff; }
+    .btn-self { background: #d97706; color: #fff; }
+    button:active { transform: scale(0.98); }
 
     #print-area {
-      margin: 14px auto 8px; padding: 12px; width: 184px;
+      margin: 12px auto 8px; padding: 12px; width: 184px;
       border: 2px dashed #94a3b8; border-radius: 10px;
       display: flex; flex-direction: column; align-items: center; background: #ffffff;
     }
     #qr-label { margin-top: 6px; font-weight: 800; font-size: 0.95rem; letter-spacing: 1px; color: #000000; }
+
+    /* 待綁定隊列清單 */
+    #queue-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-height: 300px; overflow-y: auto; }
+    .q-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0;
+    }
+    .q-item.done { background: #ecfdf5; border-color: #a7f3d0; }
+    .q-id { font-weight: 800; font-size: 1.02rem; color: #0f172a; min-width: 72px; }
+    .q-status { font-size: 0.82rem; font-weight: 700; color: #d97706; flex: 1; }
+    .q-item.done .q-status { color: #059669; }
+    .q-btn {
+      flex: 0 0 auto; padding: 7px 12px; font-size: 0.82rem; border-radius: 6px;
+      background: #2563eb; color: #fff; cursor: pointer; font-weight: 700;
+    }
+    .q-link { font-size: 0.8rem; color: #0284c7; text-decoration: none; font-weight: 700; }
 
     @media print {
       body * { visibility: hidden; }
@@ -60,36 +72,33 @@
 <body>
 
 <div class="card">
-  <h2>🚀 501室 WebAR 造物出碼工作台</h2>
-  <p class="sub">嶺南中學 2026 開放日 — GitHub Pages × Supabase 非同步流水線</p>
+  <h2>🚀 501室 WebAR 雙線出碼工作台</h2>
+  <p class="sub">嶺南中學 2026 開放日 ｜ Tripo Pro 多任務並行 × 手機自攜 .glb 特快線</p>
+
+  <div class="warn-box">
+    🖨️ 列印必睇口訣：確認右上角顯示「<strong>1 張紙</strong>」｜ 頁面：<strong>自訂 1</strong> ｜ 紙張：<strong>C 30x40 mm</strong> ｜ 邊界：<strong>最小值</strong> ｜ 縮放：<strong>90</strong>
+  </div>
 
   <details id="cfg-box" open>
-    <summary>⚙️ 雲端與網址設定（預備日設定一次即可，自動記憶於本機）</summary>
-
-    <label>GitHub Pages 展示網址（Base URL）</label>
+    <summary>⚙️ Supabase 金鑰設定（預備日貼上 Publishable Key 一次即可）</summary>
+    <label>GitHub Pages 展示網址</label>
     <input type="text" id="base-url" value="https://chwong-lnss.github.io/openday2026/" oninput="onConfigChange()">
 
-    <label>Supabase Project URL（例如：https://xxxx.supabase.co）</label>
-    <input type="text" id="sb-url" placeholder="貼上 https://您的專案ID.supabase.co" oninput="onConfigChange()">
+    <label>Supabase Project URL（已預填）</label>
+    <input type="text" id="sb-url" value="https://dplydvtyldexajfteknp.supabase.co" oninput="onConfigChange()">
 
-    <label>Supabase Publishable Key（以 sb_publishable_ 開頭）</label>
+    <label>Supabase Publishable Key（必填：貼上 sb_publishable_...）</label>
     <input type="password" id="sb-key" placeholder="貼上 sb_publishable_..." oninput="onConfigChange()">
 
-    <label>儲存桶名稱（Bucket Name）</label>
+    <label>儲存桶名稱</label>
     <input type="text" id="sb-bucket" value="models" oninput="onConfigChange()">
-
-    <div class="hint-box" id="index-hint">
-      📋 填寫 Project URL 後，此處會自動產生供 <code>index.html</code> 第 90 行複製使用的模型路徑。
-    </div>
   </details>
 
-  <div class="sec-title">第一階段：家庭入場 ➔ 極速印卡貼卡（耗時僅 3 秒）</div>
+  <!-- 第一區：入口印卡派號 -->
+  <div class="sec-title">1️⃣ 入口派卡區（印完貼上 PVC 卡，按對應分流掣自動跳下一號）</div>
 
-  <label>當前分配的「專屬號碼」</label>
-  <div class="row" style="margin-top:0;">
-    <input type="text" id="model-id" value="001" oninput="makeQR()" style="flex:1; font-size:1.2rem; font-weight:800; text-align:center; color:#2563eb;">
-    <button type="button" class="btn-next" onclick="nextId()">➕ 下一位 (+1)</button>
-  </div>
+  <label>下一個準備印製的卡號</label>
+  <input type="text" id="model-id" value="001" oninput="makeQR()" style="font-size:1.25rem; font-weight:800; text-align:center; color:#2563eb;">
 
   <div id="print-area">
     <div id="qrcode"></div>
@@ -97,34 +106,38 @@
   </div>
 
   <div class="row">
-    <button type="button" class="btn-print" onclick="window.print()">🖨️ 3秒出紙：印製與貼卡</button>
-    <button type="button" class="btn-dl" onclick="downloadPNG()">⬇️ 下載 PNG（備用）</button>
+    <button type="button" class="btn-print" onclick="window.print()">🖨️ 1. 列印標籤貼紙</button>
+  </div>
+  <div class="row">
+    <button type="button" class="btn-next" onclick="issueCard('ai')">💻 2A. 派發（去電腦整 Tripo）+1</button>
+    <button type="button" class="btn-self" onclick="issueCard('phone')">📱 2B. 派發（訪客手機自傳）+1</button>
   </div>
 
-  <div class="sec-title" style="margin-top:24px;">第二階段：AI 模型算好後 ➔ 點選綁定（耗時僅 1 秒）</div>
-
-  <label>選擇剛下載的 .glb 檔案綁定至上述號碼</label>
-  <input type="file" id="glb-file" accept=".glb" onchange="uploadGlb()">
-  <div id="msg"></div>
-
-  <a id="test-link" class="btn-link btn-test" href="https://chwong-lnss.github.io/openday2026/?id=001" target="_blank" rel="noopener">
-    🔗 點此在新分頁測試此編號：https://chwong-lnss.github.io/openday2026/?id=001
-  </a>
+  <!-- 第二區：非同步待綁定隊列 -->
+  <div class="sec-title" style="margin-top:22px;">2️⃣ 待綁定號碼隊列（Tripo Pro 算好邊個先，就撳邊行上傳）</div>
+  <input type="file" id="hidden-glb-picker" accept=".glb" style="display:none">
+  <div id="queue-list"></div>
 </div>
 
 <script>
   const DEFAULT_BASE_URL = 'https://chwong-lnss.github.io/openday2026/';
-  const STORAGE_PREFIX = 'lnss26_';
+  const DEFAULT_SB_URL = 'https://dplydvtyldexajfteknp.supabase.co';
+  const STORAGE_PREFIX = 'lnss26_v2_';
   const FIELDS = Array.of('base-url', 'sb-url', 'sb-key', 'sb-bucket', 'model-id');
   const cleanIdRegex = new RegExp('[^a-zA-Z0-9_-]', 'g');
 
-  // 啟動時載入本機記憶設定（採用全新 key 前綴，避免殘留舊版 anon.hk 網址）
+  let queueItems = Array.of();
+  try {
+    const savedQ = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'queue') || 'null');
+    if (Array.isArray(savedQ)) queueItems = savedQ;
+  } catch (_) {}
+
   FIELDS.forEach(id => {
     const saved = localStorage.getItem(STORAGE_PREFIX + id);
     if (saved) document.getElementById(id).value = saved;
   });
 
-  if (localStorage.getItem(STORAGE_PREFIX + 'sb-url') && localStorage.getItem(STORAGE_PREFIX + 'sb-key')) {
+  if (localStorage.getItem(STORAGE_PREFIX + 'sb-key')) {
     document.getElementById('cfg-box').removeAttribute('open');
   }
 
@@ -136,19 +149,12 @@
     FIELDS.forEach(id => {
       localStorage.setItem(STORAGE_PREFIX + id, document.getElementById(id).value.trim());
     });
-    updateIndexHint();
     makeQR();
   }
 
-  function updateIndexHint() {
-    const sbUrl = document.getElementById('sb-url').value.trim().replace(/\/+$/, '');
-    const bucket = document.getElementById('sb-bucket').value.trim() || 'models';
-    const hint = document.getElementById('index-hint');
-    if (sbUrl) {
-      hint.innerHTML = `📋 請複製此行貼到 <code>index.html</code> 第 90 行：<br><strong>const MODEL_BASE_URL = '${sbUrl}/storage/v1/object/public/${bucket}';</strong>`;
-    } else {
-      hint.innerHTML = `📋 填寫 Project URL 後，此處會自動產生供 <code>index.html</code> 第 90 行複製使用的模型路徑。`;
-    }
+  function saveQueue() {
+    localStorage.setItem(STORAGE_PREFIX + 'queue', JSON.stringify(queueItems.slice(0, 40)));
+    renderQueue();
   }
 
   function makeQR() {
@@ -167,89 +173,63 @@
       colorLight: '#ffffff',
       correctLevel: QRCode.CorrectLevel.M
     });
-
     document.getElementById('qr-label').textContent = `LNSS #${id}`;
-    const testLink = document.getElementById('test-link');
-    testLink.href = targetUrl;
-    testLink.textContent = `🔗 點此在新分頁測試此編號：${targetUrl}`;
   }
 
-  function nextId() {
+  function issueCard(mode) {
     const input = document.getElementById('model-id');
-    const num = parseInt(input.value, 10);
+    const id = sanitizeId(input.value);
+
+    // 移除同號舊紀錄，置頂加入隊列
+    queueItems = queueItems.filter(item => item.id !== id);
+    if (mode === 'phone') {
+      queueItems.unshift({ id, status: '📱 訪客手機自助上傳中', done: true });
+    } else {
+      queueItems.unshift({ id, status: '⏳ 等待 Tripo .glb 綁定...', done: false });
+    }
+    saveQueue();
+
+    const num = parseInt(id, 10);
     input.value = isNaN(num) ? '001' : String(num + 1).padStart(3, '0');
-    document.getElementById('glb-file').value = '';
-    document.getElementById('msg').textContent = '';
     makeQR();
   }
 
-  function downloadPNG() {
-    const id = sanitizeId(document.getElementById('model-id').value);
-    const canvas = document.querySelector('#qrcode canvas');
-    const img = document.querySelector('#qrcode img');
-    const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
-    if (!dataUrl) return;
+  let activeUploadId = null;
+  const hiddenPicker = document.getElementById('hidden-glb-picker');
 
-    const out = document.createElement('canvas');
-    const pad = 20;
-    const size = 148;
-    out.width = size + pad * 2;
-    out.height = size + pad * 2;
-    const ctx = out.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, out.width, out.height);
-    if (canvas) {
-      ctx.drawImage(canvas, pad, pad, size, size);
-      triggerDownload(out.toDataURL('image/png'), `LNSS_AR_${id}.png`);
-    } else {
-      const tempImg = new Image();
-      tempImg.onload = () => {
-        ctx.drawImage(tempImg, pad, pad, size, size);
-        triggerDownload(out.toDataURL('image/png'), `LNSS_AR_${id}.png`);
-      };
-      tempImg.src = dataUrl;
-    }
-  }
+  window.pickForId = function(id) {
+    activeUploadId = id;
+    hiddenPicker.value = '';
+    hiddenPicker.click();
+  };
 
-  function triggerDownload(url, filename) {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-  }
+  hiddenPicker.addEventListener('change', async () => {
+    const file = hiddenPicker.files.item(0);
+    if (!file || !activeUploadId) return;
 
-  async function uploadGlb() {
-    const file = document.getElementById('glb-file').files.item(0);
-    const sbUrl = document.getElementById('sb-url').value.trim().replace(/\/+$/, '');
+    const targetId = activeUploadId;
+    const sbUrl = (document.getElementById('sb-url').value.trim() || DEFAULT_SB_URL).replace(/\/+$/, '');
     const sbKey = document.getElementById('sb-key').value.trim();
     const bucket = document.getElementById('sb-bucket').value.trim() || 'models';
-    const id = sanitizeId(document.getElementById('model-id').value);
-    const msg = document.getElementById('msg');
 
-    if (!file) return;
-
-    if (!sbUrl || !sbKey) {
-      msg.style.color = '#dc2626';
-      msg.textContent = '❌ 請先展開上方「雲端與網址設定」，貼入 Supabase URL 及 Publishable Key！';
+    if (!sbKey) {
+      alert('請先展開頂部設定欄，貼入 Supabase Publishable Key！');
       document.getElementById('cfg-box').setAttribute('open', '');
       return;
     }
 
-    if (sbKey.startsWith('sb_secret_')) {
-      msg.style.color = '#dc2626';
-      msg.textContent = '⚠️ 請勿貼入 sb_secret_ 私鑰，請改貼以 sb_publishable_ 開頭的公開金鑰！';
-      return;
+    const row = queueItems.find(item => item.id === targetId);
+    if (row) {
+      row.status = `⏳ 正在上傳 (${(file.size / 1024 / 1024).toFixed(1)} MB)...`;
+      renderQueue();
     }
-
-    msg.style.color = '#0284c7';
-    msg.textContent = `⏳ 正在將檔案綁定至號碼 #${id} (${(file.size / 1024 / 1024).toFixed(1)} MB)...`;
 
     try {
       if (window.supabase && window.supabase.createClient) {
         const client = window.supabase.createClient(sbUrl, sbKey);
         const { error } = await client.storage
           .from(bucket)
-          .upload(`${id}.glb`, file, {
+          .upload(`${targetId}.glb`, file, {
             contentType: 'model/gltf-binary',
             cacheControl: '3600',
             upsert: true
@@ -261,10 +241,8 @@
           'Content-Type': 'model/gltf-binary',
           'x-upsert': 'true'
         };
-        if (sbKey.startsWith('eyJ')) {
-          headers.Authorization = `Bearer ${sbKey}`;
-        }
-        const res = await fetch(`${sbUrl}/storage/v1/object/${bucket}/${id}.glb`, {
+        if (sbKey.startsWith('eyJ')) headers.Authorization = `Bearer ${sbKey}`;
+        const res = await fetch(`${sbUrl}/storage/v1/object/${bucket}/${targetId}.glb`, {
           method: 'POST',
           headers,
           body: file
@@ -272,16 +250,39 @@
         if (!res.ok) throw new Error(await res.text());
       }
 
-      msg.style.color = '#059669';
-      msg.textContent = `✅ 號碼 #${id} 與 3D 模型綁定成功！家長端手機將於 6 秒內自動顯示！`;
+      if (row) {
+        row.status = '✅ 已成功綁定 .glb！';
+        row.done = true;
+      }
+      saveQueue();
     } catch (err) {
-      msg.style.color = '#dc2626';
-      msg.textContent = `❌ 綁定失敗：${err.message || err}`;
+      if (row) {
+        row.status = `❌ 失敗：${err.message || err}`;
+        row.done = false;
+      }
+      saveQueue();
     }
+  });
+
+  function renderQueue() {
+    const listEl = document.getElementById('queue-list');
+    const base = (document.getElementById('base-url').value.trim() || DEFAULT_BASE_URL).replace(/\/?$/, '/');
+    if (queueItems.length === 0) {
+      listEl.innerHTML = '<div style="font-size:0.84rem; color:#64748b; text-align:center; padding:12px;">尚未派發卡片，印卡後按上方「2A / 2B」即會顯示於此</div>';
+      return;
+    }
+    listEl.innerHTML = queueItems.map(item => `
+      <div class="q-item ${item.done ? 'done' : ''}">
+        <span class="q-id">LNSS #${item.id}</span>
+        <span class="q-status">${item.status}</span>
+        <a class="q-link" href="${base}?id=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">預覽</a>
+        <button type="button" class="q-btn" onclick="pickForId('${item.id}')">${item.done ? '🔄 重傳' : '📂 揀 .glb 綁定'}</button>
+      </div>
+    `).join('');
   }
 
-  updateIndexHint();
   makeQR();
+  renderQueue();
 </script>
 </body>
 </html>
