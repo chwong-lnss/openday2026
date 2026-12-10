@@ -28,7 +28,6 @@
     #ar-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
     #hud-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 
-    /* 快門閃光動畫層 */
     #flash-layer {
       position: absolute; inset: 0; z-index: 25; background: #ffffff;
       opacity: 0; pointer-events: none; transition: opacity 0.28s ease-out;
@@ -37,16 +36,33 @@
     header {
       position: absolute; top: 0; left: 0; right: 0; z-index: 10;
       padding: 10px 14px !important; background: linear-gradient(180deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0) 100%);
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .brand h1 { font-size: 0.98rem; font-weight: 800; color: #38bdf8; }
-    .brand p { font-size: 0.78rem; color: #cbd5e1; margin-top: 2px !important; }
+    .brand p { font-size: 0.76rem; color: #cbd5e1; margin-top: 2px !important; }
     .badge {
-      padding: 5px 10px !important; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
-      background: rgba(15, 23, 42, 0.75); border: 1px solid #475569; color: #cbd5e1;
+      padding: 5px 10px !important; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+      background: rgba(15, 23, 42, 0.75); border: 1px solid #475569; color: #cbd5e1; white-space: nowrap;
     }
     .badge.locked { background: rgba(5, 150, 105, 0.85); border-color: #34d399; color: #fff; }
     .badge.waiting { background: rgba(245, 158, 11, 0.85); border-color: #fbbf24; color: #fff; animation: pulse 1.5s infinite; }
+
+    /* 訪客手機自攜 .glb 快速綁定橫幅（只在此卡號尚未有模型時顯示） */
+    #self-upload-card {
+      display: none; position: absolute; top: 68px; left: 50%; transform: translateX(-50%); z-index: 15;
+      width: calc(100% - 28px); max-width: 360px;
+      background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 14px;
+      padding: 12px 14px !important; text-align: center; touch-action: auto;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+    #self-upload-card p { font-size: 0.8rem; color: #e2e8f0; line-height: 1.4; margin-bottom: 10px !important; }
+    .self-up-btn {
+      width: 100%; padding: 10px 14px !important; border-radius: 999px; border: none;
+      background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff;
+      font-size: 0.86rem; font-weight: 800; cursor: pointer;
+    }
+    #self-up-msg { font-size: 0.78rem; color: #38bdf8; margin-top: 6px !important; font-weight: 700; }
 
     .controls {
       position: absolute; bottom: 16px; left: 10px; right: 10px; z-index: 10;
@@ -85,11 +101,10 @@
     .slider-wrap { display: flex; align-items: center; gap: 5px; font-size: 0.78rem; color: #cbd5e1; }
     .slider-wrap input[type="range"] { width: 68px; accent-color: #38bdf8; }
 
-    /* 相機授權啟動遮罩 */
     #start-overlay {
       position: absolute; inset: 0; z-index: 20; background: rgba(15, 23, 42, 0.94);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 24px !important; text-align: center;
+      padding: 24px !important; text-align: center; touch-action: auto;
     }
     #start-overlay h2 { font-size: 1.25rem; color: #38bdf8; margin-bottom: 8px !important; }
     #start-overlay p { font-size: 0.9rem; color: #cbd5e1; max-width: 320px; line-height: 1.5; margin-bottom: 20px !important; }
@@ -99,7 +114,6 @@
       font-size: 1rem; font-weight: 800; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.45); cursor: pointer;
     }
 
-    /* 影相預覽與儲存彈窗 */
     #photo-modal {
       display: none; position: absolute; inset: 0; z-index: 30;
       background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(8px);
@@ -141,11 +155,19 @@
     <div id="track-badge" class="badge">🔍 請對準卡片 QR Code</div>
   </header>
 
+  <!-- 訪客手機自攜 .glb 自助上傳卡（不限制 accept 屬性，避免 iPhone「檔案」反灰 .glb） -->
+  <div id="self-upload-card">
+    <p id="self-upload-desc">🎨 如正由攤位電腦生成 AI 模型，系統會自動同步。<br>若您<strong>手機內已下載好 .glb 檔</strong>，可直接綁定至此卡：</p>
+    <input type="file" id="guest-glb-input" style="display:none">
+    <button type="button" id="guest-up-btn" class="self-up-btn">📱 手機已有 .glb？點此直接上傳綁定</button>
+    <div id="self-up-msg"></div>
+  </div>
+
   <div class="controls">
     <div id="tune-panel">
       <div class="tune-row">
         <span class="tune-label">⬆️ 高度</span>
-        <input type="range" id="height-slider" min="-1.5" max="1.5" step="0.05" value="0">
+        <input type="range" id="height-slider" min="-1.5" max="1.5" step="0.02" value="0">
         <span class="tune-val" id="val-height">0.00</span>
       </div>
       <div class="tune-row">
@@ -172,7 +194,7 @@
     <div class="ctrl-bar">
       <div class="slider-wrap">
         <span>大小</span>
-        <input type="range" id="scale-slider" min="0.5" max="3.5" step="0.05" value="1.5">
+        <input type="range" id="scale-slider" min="0.5" max="3.5" step="0.05" value="1.35">
       </div>
       <button type="button" id="snap-btn" class="ctrl-btn snap-btn">📸 影相</button>
       <button type="button" id="tune-btn" class="ctrl-btn">🎛️ 微調</button>
@@ -181,7 +203,6 @@
     </div>
   </div>
 
-  <!-- 影相預覽與儲存視窗 -->
   <div id="photo-modal">
     <img id="photo-preview" alt="AR 打卡相片預覽">
     <p class="photo-hint">💡 按下方「儲存／分享」，或長按上方相片儲存至手機相簿</p>
@@ -192,8 +213,8 @@
   </div>
 
   <div id="start-overlay">
-    <h2>📱 開啟實景 QR Code 追蹤</h2>
-    <p>授權開啟相機後，將鏡頭對準金屬卡或貼紙上的 QR Code，可用雙指縮放旋轉並一鍵影相打卡！</p>
+    <h2>📱 開啟高精度 QR Code 追蹤</h2>
+    <p>授權開啟相機後，對準卡片上的 QR Code，支援雙指縮放旋轉、自攜 .glb 綁定及一鍵影相打卡！</p>
     <button type="button" id="start-btn" class="start-btn">📷 點擊啟動 AR 相機</button>
   </div>
 
@@ -201,8 +222,15 @@
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-    // 🔧 必改：請貼上您真實的 Supabase 儲存桶網址（結尾不要加 /）
+    // ✅ 已填入您的真實 Supabase 模型儲存桶路徑
+    const SUPABASE_URL = 'https://dplydvtyldexajfteknp.supabase.co';
+    const BUCKET_NAME = 'models';
     const MODEL_BASE_URL = 'https://dplydvtyldexajfteknp.supabase.co/storage/v1/object/public/models';
+
+    // 🔧 如需讓「手機自攜 .glb 的參加者」掃卡後直接用自己手機上傳綁定，請在此貼上您的 sb_publishable_... 金鑰：
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_J_IEtHzHGcrgBaQm0haD7w_u9z5z3gF';
+
+    const DIAG_FOV_DEG = 72;
 
     const video = document.getElementById('cam-video');
     const arCanvas = document.getElementById('ar-canvas');
@@ -213,6 +241,11 @@
     const badgeEl = document.getElementById('track-badge');
     const overlay = document.getElementById('start-overlay');
     const startBtn = document.getElementById('start-btn');
+
+    const selfUploadCard = document.getElementById('self-upload-card');
+    const guestGlbInput = document.getElementById('guest-glb-input');
+    const guestUpBtn = document.getElementById('guest-up-btn');
+    const selfUpMsg = document.getElementById('self-up-msg');
 
     const scaleSlider = document.getElementById('scale-slider');
     const snapBtn = document.getElementById('snap-btn');
@@ -245,17 +278,139 @@
     const params = new URLSearchParams(window.location.search);
     let currentId = sanitizeId(params.get('id') || '001');
 
-    // ---------------- Three.js 場景與階層設定 ----------------
-    const FOV_DEG = 60;
+    // ---------------- 訪客手機自攜 .glb 直傳綁定邏輯（安全鎖定 x-upsert: false 防止覆蓋他人作品） ----------------
+    guestUpBtn.addEventListener('click', () => guestGlbInput.click());
+
+    guestGlbInput.addEventListener('change', async () => {
+      const file = guestGlbInput.files.item(0);
+      if (!file) return;
+
+      if (!file.name.toLowerCase().endsWith('.glb')) {
+        selfUpMsg.style.color = '#f87171';
+        selfUpMsg.textContent = '⚠️ 請選擇副檔名為 .glb 的 3D 模型檔案！';
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        selfUpMsg.style.color = '#f87171';
+        selfUpMsg.textContent = '⚠️ 檔案超過 25MB 上限，請使用壓縮版 .glb！';
+        return;
+      }
+
+      guestUpBtn.disabled = true;
+      selfUpMsg.style.color = '#38bdf8';
+      selfUpMsg.textContent = `⏳ 正在將您的模型綁定至卡號 #${currentId} ...`;
+
+      try {
+        const headers = {
+          'apikey': SUPABASE_PUBLISHABLE_KEY,
+          'Content-Type': 'model/gltf-binary',
+          'x-upsert': 'false' // 只允許綁定空白新卡，禁止覆蓋已有模型
+        };
+        if (SUPABASE_PUBLISHABLE_KEY.startsWith('eyJ')) {
+          headers.Authorization = `Bearer ${SUPABASE_PUBLISHABLE_KEY}`;
+        }
+
+        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET_NAME}/${currentId}.glb`, {
+          method: 'POST',
+          headers,
+          body: file
+        });
+
+        if (!res.ok) {
+          const errTxt = await res.text();
+          throw new Error(errTxt.includes('Duplicate') ? '此卡號已有綁定模型，如需更換請找攤位同學協助' : errTxt);
+        }
+
+        selfUpMsg.style.color = '#34d399';
+        selfUpMsg.textContent = `✅ 綁定成功！正在召喚您的 3D 模型...`;
+        loadingId = null;
+        loadModel(currentId);
+      } catch (err) {
+        guestUpBtn.disabled = false;
+        selfUpMsg.style.color = '#f87171';
+        selfUpMsg.textContent = `❌ 上傳失敗：${err.message || err}`;
+      }
+    });
+
+    // ---------------- 1€ Filter 動態低通濾波器 ----------------
+    class OneEuroFilter {
+      constructor(minCutoff = 1.2, beta = 0.04, dCutoff = 1.0) {
+        this.minCutoff = minCutoff;
+        this.beta = beta;
+        this.dCutoff = dCutoff;
+        this.xPrev = null;
+        this.dxPrev = 0;
+        this.tPrev = null;
+      }
+      reset() {
+        this.xPrev = null;
+        this.dxPrev = 0;
+        this.tPrev = null;
+      }
+      alpha(dt, cutoff) {
+        const tau = 1.0 / (2.0 * Math.PI * cutoff);
+        return 1.0 / (1.0 + tau / Math.max(dt, 0.001));
+      }
+      filter(x, tSec) {
+        if (this.tPrev === null || this.xPrev === null) {
+          this.xPrev = x;
+          this.tPrev = tSec;
+          return x;
+        }
+        const dt = Math.max(tSec - this.tPrev, 0.001);
+        if (dt > 0.6) {
+          this.xPrev = x;
+          this.dxPrev = 0;
+          this.tPrev = tSec;
+          return x;
+        }
+        const dx = (x - this.xPrev) / dt;
+        const aD = this.alpha(dt, this.dCutoff);
+        const edx = aD * dx + (1.0 - aD) * this.dxPrev;
+        const cutoff = this.minCutoff + this.beta * Math.abs(edx);
+        const aX = this.alpha(dt, cutoff);
+        const xHat = aX * x + (1.0 - aX) * this.xPrev;
+        this.xPrev = xHat;
+        this.dxPrev = edx;
+        this.tPrev = tSec;
+        return xHat;
+      }
+    }
+
+    const cornerFilters = Array.from({ length: 8 }, () => new OneEuroFilter(1.6, 0.035, 1.0));
+    const posFilters = Array.from({ length: 3 }, () => new OneEuroFilter(1.4, 1.8, 1.0));
+
+    function resetAllFilters() {
+      cornerFilters.forEach(f => f.reset());
+      posFilters.forEach(f => f.reset());
+    }
+
+    // ---------------- Three.js 場景設定 ----------------
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(FOV_DEG, window.innerWidth / window.innerHeight, 0.05, 100);
-    // 開啟 preserveDrawingBuffer 以確保影相擷取 3D 畫布永不空白
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.02, 100);
     const renderer = new THREE.WebGLRenderer({ canvas: arCanvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
+
+    let focalPx = 700;
+
+    function updateCameraIntrinsics() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const diag = Math.hypot(w, h);
+      focalPx = (diag * 0.5) / Math.tan(THREE.MathUtils.degToRad(DIAG_FOV_DEG) * 0.5);
+      const fovYDeg = THREE.MathUtils.radToDeg(2.0 * Math.atan((h * 0.5) / focalPx));
+      camera.fov = fovYDeg;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      hudCanvas.width = w;
+      hudCanvas.height = h;
+    }
+    window.addEventListener('resize', updateCameraIntrinsics);
+    updateCameraIntrinsics();
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
     const dirLight1 = new THREE.DirectionalLight(0xffffff, 2.0);
@@ -269,8 +424,8 @@
     markerGroup.visible = false;
     scene.add(markerGroup);
 
-    const ringGeo = new THREE.RingGeometry(0.45, 0.52, 36);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
+    const ringGeo = new THREE.RingGeometry(0.46, 0.52, 40);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.72 });
     markerGroup.add(new THREE.Mesh(ringGeo, ringMat));
 
     const orientGroup = new THREE.Group();
@@ -288,20 +443,32 @@
     const spinGroup = new THREE.Group();
     scaleGroup.add(spinGroup);
 
+    const groundSnapGroup = new THREE.Group();
+    spinGroup.add(groundSnapGroup);
+
     const adjustRotGroup = new THREE.Group();
-    spinGroup.add(adjustRotGroup);
+    groundSnapGroup.add(adjustRotGroup);
 
     const gltfLoader = new GLTFLoader();
     let loadingId = null;
     let syncTimer = null;
     let isModelReady = false;
 
+    function snapModelToSurface() {
+      if (adjustRotGroup.children.length === 0) return;
+      groundSnapGroup.position.set(0, 0, 0);
+      adjustRotGroup.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(adjustRotGroup);
+      const invSpin = spinGroup.matrixWorld.clone().invert();
+      box.applyMatrix4(invSpin);
+      if (isFinite(box.min.y)) {
+        const center = box.getCenter(new THREE.Vector3());
+        groundSnapGroup.position.set(-center.x, -box.min.y, -center.z);
+      }
+    }
+
     function loadModel(id) {
       if (loadingId === id) return;
-      if (MODEL_BASE_URL.includes('您的專案ID')) {
-        statusEl.textContent = '⚠️ 請先在 index.html 填入真實的 Supabase MODEL_BASE_URL';
-        return;
-      }
       loadingId = id;
       currentId = id;
       isModelReady = false;
@@ -311,10 +478,21 @@
         `${MODEL_BASE_URL}/${id}.glb?t=${Date.now()}`,
         (gltf) => {
           if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+          selfUploadCard.style.display = 'none';
           adjustRotGroup.clear();
           const model = gltf.scene;
 
-          const box = new THREE.Box3().setFromObject(model);
+          const box = new THREE.Box3();
+          model.updateMatrixWorld(true);
+          model.traverse((child) => {
+            if (child.isMesh && child.geometry) {
+              child.geometry.computeBoundingBox();
+              const childBox = child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld);
+              box.union(childBox);
+            }
+          });
+          if (box.isEmpty()) box.setFromObject(model);
+
           const size = box.getSize(new THREE.Vector3());
           const center = box.getCenter(new THREE.Vector3());
           const maxDim = Math.max(size.x, size.y, size.z) || 1;
@@ -323,13 +501,15 @@
           model.scale.setScalar(normScale);
           model.position.set(
             -center.x * normScale,
-            -box.min.y * normScale,
+            -center.y * normScale,
             -center.z * normScale
           );
 
           adjustRotGroup.add(model);
+          snapModelToSurface();
+
           isModelReady = true;
-          statusEl.textContent = `✅ 作品 #${id} 已就緒 ｜ 雙指可縮放旋轉，按「📸 影相」打卡`;
+          statusEl.textContent = `✅ 作品 #${id} 已就緒 ｜ 雙指縮放旋轉，按「📸 影相」打卡`;
           badgeEl.textContent = '🔍 請對準卡片 QR Code';
           badgeEl.className = 'badge';
         },
@@ -337,14 +517,19 @@
         () => {
           loadingId = null;
           isModelReady = false;
-          statusEl.textContent = `🎨 AI 正在為您雕刻作品 #${id}，請稍候...`;
-          badgeEl.textContent = '⏳ AI 生成中（每 6 秒自動同步）';
+          statusEl.textContent = `🎨 等待綁定作品 #${id}（每 6 秒自動同步）...`;
+          badgeEl.textContent = `⏳ 待綁定 #${id}`;
           badgeEl.className = 'badge waiting';
 
+          // 若已設定 SUPABASE_PUBLISHABLE_KEY，顯示「訪客手機自攜 .glb 直接上傳」卡片
+          if (SUPABASE_PUBLISHABLE_KEY.trim() !== '') {
+            guestUpBtn.disabled = false;
+            guestUpBtn.textContent = `📱 手機已有 .glb？點此直接綁定 #${id}`;
+            selfUploadCard.style.display = 'block';
+          }
+
           if (syncTimer) clearTimeout(syncTimer);
-          syncTimer = setTimeout(() => {
-            loadModel(id);
-          }, 6000);
+          syncTimer = setTimeout(() => loadModel(id), 6000);
         }
       );
     }
@@ -366,6 +551,7 @@
         THREE.MathUtils.degToRad(ry),
         THREE.MathUtils.degToRad(rz)
       );
+      snapModelToSurface();
 
       valHeight.textContent = h.toFixed(2);
       valRx.textContent = `${rx}°`;
@@ -391,8 +577,8 @@
     });
 
     resetBtn.addEventListener('click', () => {
-      scaleSlider.value = '1.5';
-      scaleGroup.scale.setScalar(1.5);
+      scaleSlider.value = '1.35';
+      scaleGroup.scale.setScalar(1.35);
       heightSlider.value = '0';
       rotxSlider.value = '0';
       rotySlider.value = '0';
@@ -436,11 +622,9 @@
     function captureArPhoto() {
       if (video.readyState < video.HAVE_ENOUGH_DATA) return;
 
-      // 快門白光閃動回饋
       flashLayer.style.opacity = '0.85';
       setTimeout(() => { flashLayer.style.opacity = '0'; }, 80);
 
-      // 立即強制渲染最新一格 3D 畫面
       renderer.render(scene, camera);
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -452,20 +636,14 @@
       outCanvas.height = ph;
       const ctx = outCanvas.getContext('2d');
 
-      // 1. 按 object-fit: cover 精準繪製相機實景底圖
       const vw = video.videoWidth;
       const vh = video.videoHeight;
       const coverScale = Math.max(pw / vw, ph / vh);
       const drawW = vw * coverScale;
       const drawH = vh * coverScale;
-      const dx = (pw - drawW) * 0.5;
-      const dy = (ph - drawH) * 0.5;
-      ctx.drawImage(video, dx, dy, drawW, drawH);
-
-      // 2. 1:1 疊加 Three.js 3D AR 模型層
+      ctx.drawImage(video, (pw - drawW) * 0.5, (ph - drawH) * 0.5, drawW, drawH);
       ctx.drawImage(arCanvas, 0, 0, pw, ph);
 
-      // 3. 繪製底部開放日紀念打卡水印條
       const barH = Math.round(44 * dpr);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
       ctx.fillRect(0, ph - barH, pw, barH);
@@ -475,7 +653,6 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(`嶺南中學 2026 開放日 ｜ STEAM AI × AR 創科造物站  #${currentId}`, pw / 2, ph - barH / 2);
 
-      // 轉為 PNG 並顯示預覽彈窗
       outCanvas.toBlob((blob) => {
         if (!blob) return;
         if (latestPhotoUrl) URL.revokeObjectURL(latestPhotoUrl);
@@ -493,7 +670,6 @@
       const fileName = `LNSS_OpenDay_AR_${currentId}.png`;
       const photoFile = new File(Array.of(latestPhotoBlob), fileName, { type: 'image/png' });
 
-      // 優先使用手機原生分享選單（iPhone 可直接「儲存影像」至相簿或轉發 WhatsApp）
       if (navigator.canShare && navigator.canShare({ files: Array.of(photoFile) })) {
         try {
           await navigator.share({
@@ -506,7 +682,6 @@
         }
       }
 
-      // 備援方案（Android Chrome / 桌面瀏覽器直接下載 PNG）
       const a = document.createElement('a');
       a.href = latestPhotoUrl;
       a.download = fileName;
@@ -550,7 +725,7 @@
 
     document.addEventListener('touchstart', (e) => {
       if (!isModelReady) return;
-      if (e.target.closest('.controls, #start-overlay, #photo-modal, header')) return;
+      if (e.target.closest('.controls, #start-overlay, #photo-modal, #self-upload-card, header')) return;
 
       curRx = parseFloat(rotxSlider.value);
       curRy = parseFloat(rotySlider.value);
@@ -572,7 +747,7 @@
 
     document.addEventListener('touchmove', (e) => {
       if (gestureMode === 'none' || !isModelReady) return;
-      if (e.target.closest('.controls, #start-overlay, #photo-modal, header')) return;
+      if (e.target.closest('.controls, #start-overlay, #photo-modal, #self-upload-card, header')) return;
       e.preventDefault();
 
       if (gestureMode === 'single' && e.touches.length === 1) {
@@ -622,27 +797,15 @@
       }
     });
 
-    function onResize() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      hudCanvas.width = w;
-      hudCanvas.height = h;
-    }
-    window.addEventListener('resize', onResize);
-    onResize();
-
-    // ---------------- 平面單應性矩陣 (Homography) 3D 姿態解算 ----------------
-    function solveLinear8x8(A, b) {
-      const n = 8;
+    // ---------------- 線性求解器與 LM 非線性迭代 PnP 姿態精修 ----------------
+    function solveLinearSystem(A, b) {
+      const n = b.length;
       for (let i = 0; i < n; i++) {
         let maxRow = i;
         for (let k = i + 1; k < n; k++) {
           if (Math.abs(A.at(k).at(i)) > Math.abs(A.at(maxRow).at(i))) maxRow = k;
         }
-        if (Math.abs(A.at(maxRow).at(i)) < 1e-10) return null;
+        if (Math.abs(A.at(maxRow).at(i)) < 1e-11) return null;
 
         const tmpRow = A.at(i);
         A.splice(i, 1, A.at(maxRow));
@@ -675,14 +838,99 @@
       Array.of(-0.5, -0.5)
     );
 
-    function computePoseFromCorners(screenPts, sw, sh) {
-      const fy = (sh / 2) / Math.tan(THREE.MathUtils.degToRad(FOV_DEG) / 2);
-      const fx = fy;
-      const cx = sw / 2;
-      const cy = sh / 2;
+    function refinePoseLM(rotCv, transCv, normPts) {
+      let curR = rotCv.clone();
+      let curT = transCv.clone();
+      let lambda = 1e-3;
 
+      const calcError = (R, t) => {
+        const e = new THREE.Vector3();
+        let sumSq = 0;
+        for (let i = 0; i < 4; i++) {
+          const mc = modelCorners.at(i);
+          e.set(mc.at(0), mc.at(1), 0).applyMatrix4(R).add(t);
+          if (e.z <= 0.02) return Infinity;
+          const du = normPts.at(i).u - e.x / e.z;
+          const dv = normPts.at(i).v - e.y / e.z;
+          sumSq += du * du + dv * dv;
+        }
+        return sumSq;
+      };
+
+      let curErr = calcError(curR, curT);
+      if (!isFinite(curErr)) return { R: curR, t: curT, err: Infinity };
+
+      const qPt = new THREE.Vector3();
+      for (let iter = 0; iter < 6; iter++) {
+        const JTJ = Array.from({ length: 6 }, () => new Array(6).fill(0));
+        const JTr = new Array(6).fill(0);
+
+        for (let i = 0; i < 4; i++) {
+          const mc = modelCorners.at(i);
+          qPt.set(mc.at(0), mc.at(1), 0).applyMatrix4(curR).add(curT);
+          const invZ = 1.0 / qPt.z;
+          const u = qPt.x * invZ;
+          const v = qPt.y * invZ;
+          const ru = normPts.at(i).u - u;
+          const rv = normPts.at(i).v - v;
+
+          const Ju = Array.of(-u * v, 1.0 + u * u, -v, invZ, 0, -u * invZ);
+          const Jv = Array.of(-(1.0 + v * v), u * v, u, 0, invZ, -v * invZ);
+
+          for (let r = 0; r < 6; r++) {
+            JTr.splice(r, 1, JTr.at(r) + Ju.at(r) * ru + Jv.at(r) * rv);
+            for (let c = 0; c < 6; c++) {
+              JTJ.at(r).splice(c, 1, JTJ.at(r).at(c) + Ju.at(r) * Ju.at(c) + Jv.at(r) * Jv.at(c));
+            }
+          }
+        }
+
+        for (let d = 0; d < 6; d++) {
+          JTJ.at(d).splice(d, 1, JTJ.at(d).at(d) + lambda);
+        }
+
+        const delta = solveLinearSystem(JTJ, JTr);
+        if (!delta) break;
+
+        const wVec = new THREE.Vector3(delta.at(0), delta.at(1), delta.at(2));
+        const tDelta = new THREE.Vector3(delta.at(3), delta.at(4), delta.at(5));
+        const wLen = wVec.length();
+
+        const nextR = curR.clone();
+        const nextT = curT.clone();
+        if (wLen > 1e-9) {
+          const dRot = new THREE.Matrix4().makeRotationAxis(wVec.divideScalar(wLen), wLen);
+          nextR.premultiply(dRot);
+          nextT.applyMatrix4(dRot);
+        }
+        nextT.add(tDelta);
+
+        const nextErr = calcError(nextR, nextT);
+        if (nextErr < curErr) {
+          curR.copy(nextR);
+          curT.copy(nextT);
+          const diff = curErr - nextErr;
+          curErr = nextErr;
+          lambda *= 0.5;
+          if (diff < 1e-9) break;
+        } else {
+          lambda *= 4.0;
+        }
+      }
+
+      return { R: curR, t: curT, err: curErr };
+    }
+
+    function computePoseFromCorners(screenPts, sw, sh) {
+      const fx = focalPx;
+      const fy = focalPx;
+      const cx = sw * 0.5;
+      const cy = sh * 0.5;
+
+      const normPts = Array.of();
       const A = Array.of();
       const b = Array.of();
+
       for (let i = 0; i < 4; i++) {
         const mc = modelCorners.at(i);
         const X = mc.at(0);
@@ -690,13 +938,14 @@
         const sp = screenPts.at(i);
         const un = (sp.x - cx) / fx;
         const vn = (sp.y - cy) / fy;
+        normPts.push({ u: un, v: vn });
         A.push(Array.of(X, Y, 1, 0, 0, 0, -un * X, -un * Y));
         b.push(un);
         A.push(Array.of(0, 0, 0, X, Y, 1, -vn * X, -vn * Y));
         b.push(vn);
       }
 
-      const h = solveLinear8x8(A, b);
+      const h = solveLinearSystem(A, b);
       if (!h) return null;
 
       const c1 = new THREE.Vector3(h.at(0), h.at(3), h.at(6));
@@ -721,35 +970,51 @@
       const r1 = u1.clone().add(u2).multiplyScalar(invSqrt2);
       const r2 = u1.clone().sub(u2).multiplyScalar(invSqrt2);
       const r3 = new THREE.Vector3().crossVectors(r1, r2).normalize();
-      const t = c3.divideScalar(scale);
+      const tInit = c3.divideScalar(scale);
 
-      r1.set(r1.x, -r1.y, -r1.z);
-      r2.set(r2.x, -r2.y, -r2.z);
-      r3.set(r3.x, -r3.y, -r3.z);
-      const pos = new THREE.Vector3(t.x, -t.y, -t.z);
+      const initRotCv = new THREE.Matrix4().makeBasis(r1, r2, r3);
+      const refined = refinePoseLM(initRotCv, tInit, normPts);
+
+      const rmsPx = Math.sqrt(refined.err * 0.25) * focalPx;
+      if (!isFinite(rmsPx) || rmsPx > 12.0) return null;
+
+      const refR1 = new THREE.Vector3();
+      const refR2 = new THREE.Vector3();
+      const refR3 = new THREE.Vector3();
+      refined.R.extractBasis(refR1, refR2, refR3);
+      const refT = refined.t;
+
+      refR1.set(refR1.x, -refR1.y, -refR1.z);
+      refR2.set(refR2.x, -refR2.y, -refR2.z);
+      refR3.set(refR3.x, -refR3.y, -refR3.z);
+      const pos = new THREE.Vector3(refT.x, -refT.y, -refT.z);
 
       const toCam = pos.clone().negate().normalize();
-      if (r3.dot(toCam) < 0.05) return null;
+      if (refR3.dot(toCam) < 0.08) return null;
 
-      const rotMat = new THREE.Matrix4().makeBasis(r1, r2, r3);
+      const rotMat = new THREE.Matrix4().makeBasis(refR1, refR2, refR3);
       const quat = new THREE.Quaternion().setFromRotationMatrix(rotMat);
       return { pos, quat };
     }
 
-    // ---------------- 相機串流與即時 QR 掃描迴圈 ----------------
+    // ---------------- 1080p 原生畫質 ROI 雙階段追蹤迴圈 ----------------
     const scanCanvas = document.createElement('canvas');
     const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
 
-    const targetPos = new THREE.Vector3();
-    const targetQuat = new THREE.Quaternion();
+    let lastVideoBBox = null;
+    let prevQuat = new THREE.Quaternion();
+    let flipStreak = 0;
     let hasEverTracked = false;
     let lastSeenTime = 0;
-    let frameCount = 0;
 
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
           audio: false
         });
         video.srcObject = stream;
@@ -778,69 +1043,159 @@
       hudCtx.stroke();
     }
 
+    function detectQrInVideo(vw, vh, useRoi) {
+      if (useRoi && lastVideoBBox) {
+        const margin = Math.max(lastVideoBBox.size * 0.9, 80);
+        const rx = Math.max(0, Math.floor(lastVideoBBox.cx - lastVideoBBox.size * 0.5 - margin));
+        const ry = Math.max(0, Math.floor(lastVideoBBox.cy - lastVideoBBox.size * 0.5 - margin));
+        const rw = Math.min(vw - rx, Math.ceil(lastVideoBBox.size + margin * 2));
+        const rh = Math.min(vh - ry, Math.ceil(lastVideoBBox.size + margin * 2));
+
+        const maxCrop = 520;
+        const down = Math.min(1.0, maxCrop / Math.max(rw, rh));
+        const cw = Math.max(64, Math.round(rw * down));
+        const ch = Math.max(64, Math.round(rh * down));
+
+        if (scanCanvas.width !== cw || scanCanvas.height !== ch) {
+          scanCanvas.width = cw;
+          scanCanvas.height = ch;
+        }
+        scanCtx.drawImage(video, rx, ry, rw, rh, 0, 0, cw, ch);
+        const imgData = scanCtx.getImageData(0, 0, cw, ch);
+        const code = window.jsQR(imgData.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+        if (code && code.location) {
+          const invDown = 1.0 / down;
+          const loc = code.location;
+          return {
+            data: code.data,
+            pts: Array.of(
+              { x: rx + loc.topLeftCorner.x * invDown,     y: ry + loc.topLeftCorner.y * invDown },
+              { x: rx + loc.topRightCorner.x * invDown,    y: ry + loc.topRightCorner.y * invDown },
+              { x: rx + loc.bottomRightCorner.x * invDown, y: ry + loc.bottomRightCorner.y * invDown },
+              { x: rx + loc.bottomLeftCorner.x * invDown,  y: ry + loc.bottomLeftCorner.y * invDown }
+            )
+          };
+        }
+      }
+
+      const cw = Math.min(800, vw);
+      const ch = Math.round((vh / vw) * cw);
+      if (scanCanvas.width !== cw || scanCanvas.height !== ch) {
+        scanCanvas.width = cw;
+        scanCanvas.height = ch;
+      }
+      scanCtx.drawImage(video, 0, 0, cw, ch);
+      const imgData = scanCtx.getImageData(0, 0, cw, ch);
+      const code = window.jsQR(imgData.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+      if (!code || !code.location) return null;
+
+      const scaleBack = vw / cw;
+      const loc = code.location;
+      return {
+        data: code.data,
+        pts: Array.of(
+          { x: loc.topLeftCorner.x * scaleBack,     y: loc.topLeftCorner.y * scaleBack },
+          { x: loc.topRightCorner.x * scaleBack,    y: loc.topRightCorner.y * scaleBack },
+          { x: loc.bottomRightCorner.x * scaleBack, y: loc.bottomRightCorner.y * scaleBack },
+          { x: loc.bottomLeftCorner.x * scaleBack,  y: loc.bottomLeftCorner.y * scaleBack }
+        )
+      };
+    }
+
     function animate(now) {
       requestAnimationFrame(animate);
-      frameCount++;
+      const tSec = now * 0.001;
       if (autoSpin) spinGroup.rotation.y += 0.01;
 
-      if (!isPinned && video.readyState >= video.HAVE_ENOUGH_DATA && frameCount % 2 === 0) {
+      if (!isPinned && video.readyState >= video.HAVE_ENOUGH_DATA) {
         const vw = video.videoWidth;
         const vh = video.videoHeight;
         if (vw > 0 && vh > 0) {
-          const cw = Math.min(480, vw);
-          const ch = Math.round((vh / vw) * cw);
-          if (scanCanvas.width !== cw || scanCanvas.height !== ch) {
-            scanCanvas.width = cw;
-            scanCanvas.height = ch;
+          const recentlySeen = (now - lastSeenTime) < 320;
+          let hit = detectQrInVideo(vw, vh, recentlySeen);
+          if (!hit && recentlySeen) {
+            hit = detectQrInVideo(vw, vh, false);
           }
-          scanCtx.drawImage(video, 0, 0, cw, ch);
-          const imgData = scanCtx.getImageData(0, 0, cw, ch);
-          const code = window.jsQR(imgData.data, cw, ch, { inversionAttempts: 'attemptBoth' });
 
-          if (code && code.location) {
+          if (hit) {
             try {
-              const scannedUrl = new URL(code.data);
+              const scannedUrl = new URL(hit.data);
               const scannedId = scannedUrl.searchParams.get('id');
               if (scannedId && sanitizeId(scannedId) !== currentId) {
+                resetAllFilters();
+                selfUpMsg.textContent = '';
                 loadModel(sanitizeId(scannedId));
               }
             } catch (_) {}
 
+            const vp = hit.pts;
+            const minX = Math.min(vp.at(0).x, vp.at(1).x, vp.at(2).x, vp.at(3).x);
+            const maxX = Math.max(vp.at(0).x, vp.at(1).x, vp.at(2).x, vp.at(3).x);
+            const minY = Math.min(vp.at(0).y, vp.at(1).y, vp.at(2).y, vp.at(3).y);
+            const maxY = Math.max(vp.at(0).y, vp.at(1).y, vp.at(2).y, vp.at(3).y);
+            lastVideoBBox = {
+              cx: (minX + maxX) * 0.5,
+              cy: (minY + maxY) * 0.5,
+              size: Math.max(maxX - minX, maxY - minY)
+            };
+
             const sw = window.innerWidth;
             const sh = window.innerHeight;
-            const coverScale = Math.max(sw / cw, sh / ch);
-            const ox = (sw - cw * coverScale) * 0.5;
-            const oy = (sh - ch * coverScale) * 0.5;
+            const coverScale = Math.max(sw / vw, sh / vh);
+            const ox = (sw - vw * coverScale) * 0.5;
+            const oy = (sh - vh * coverScale) * 0.5;
 
-            const loc = code.location;
-            const screenPts = Array.of(
-              { x: loc.topLeftCorner.x * coverScale + ox,     y: loc.topLeftCorner.y * coverScale + oy },
-              { x: loc.topRightCorner.x * coverScale + ox,    y: loc.topRightCorner.y * coverScale + oy },
-              { x: loc.bottomRightCorner.x * coverScale + ox, y: loc.bottomRightCorner.y * coverScale + oy },
-              { x: loc.bottomLeftCorner.x * coverScale + ox,  y: loc.bottomLeftCorner.y * coverScale + oy }
-            );
+            const filteredScreenPts = Array.of();
+            for (let i = 0; i < 4; i++) {
+              const sx = vp.at(i).x * coverScale + ox;
+              const sy = vp.at(i).y * coverScale + oy;
+              filteredScreenPts.push({
+                x: cornerFilters.at(i * 2).filter(sx, tSec),
+                y: cornerFilters.at(i * 2 + 1).filter(sy, tSec)
+              });
+            }
 
-            const pose = computePoseFromCorners(screenPts, sw, sh);
+            const pose = computePoseFromCorners(filteredScreenPts, sw, sh);
             if (pose && isModelReady) {
-              targetPos.copy(pose.pos);
-              targetQuat.copy(pose.quat);
+              const angleDiff = prevQuat.angleTo(pose.quat);
+              const acceptRot = !recentlySeen || angleDiff < 0.78 || flipStreak >= 2;
+
+              const fxPos = posFilters.at(0).filter(pose.pos.x, tSec);
+              const fyPos = posFilters.at(1).filter(pose.pos.y, tSec);
+              const fzPos = posFilters.at(2).filter(pose.pos.z, tSec);
+              markerGroup.position.set(fxPos, fyPos, fzPos);
+
               if (!hasEverTracked || !markerGroup.visible) {
-                markerGroup.position.copy(targetPos);
-                markerGroup.quaternion.copy(targetQuat);
+                markerGroup.quaternion.copy(pose.quat);
+                prevQuat.copy(pose.quat);
                 hasEverTracked = true;
+                flipStreak = 0;
+              } else if (acceptRot) {
+                const slerpAlpha = Math.min(0.85, 0.18 + angleDiff * 1.4);
+                if (markerGroup.quaternion.dot(pose.quat) < 0) {
+                  pose.quat.set(-pose.quat.x, -pose.quat.y, -pose.quat.z, -pose.quat.w);
+                }
+                markerGroup.quaternion.slerp(pose.quat, slerpAlpha);
+                prevQuat.copy(markerGroup.quaternion);
+                flipStreak = 0;
+              } else {
+                flipStreak++;
               }
+
               markerGroup.visible = true;
               lastSeenTime = now;
-              badgeEl.textContent = `🟢 已鎖定 #${currentId}`;
+              badgeEl.textContent = `🟢 高精度鎖定 #${currentId}`;
               badgeEl.className = 'badge locked';
-              drawCornerBox(screenPts);
+              drawCornerBox(filteredScreenPts);
             } else if (!isModelReady) {
-              drawCornerBox(screenPts);
+              drawCornerBox(filteredScreenPts);
             }
           } else {
             drawCornerBox(null);
-            if (now - lastSeenTime > 1800) {
+            if (now - lastSeenTime > 380) {
               markerGroup.visible = false;
+              lastVideoBBox = null;
+              resetAllFilters();
               if (isModelReady) {
                 badgeEl.textContent = '🔍 請對準卡片 QR Code';
                 badgeEl.className = 'badge';
@@ -852,11 +1207,6 @@
         drawCornerBox(null);
         badgeEl.textContent = `📌 已定格 #${currentId}`;
         badgeEl.className = 'badge locked';
-      }
-
-      if (markerGroup.visible && !isPinned && isModelReady) {
-        markerGroup.position.lerp(targetPos, 0.3);
-        markerGroup.quaternion.slerp(targetQuat, 0.3);
       }
 
       renderer.render(scene, camera);
