@@ -17,11 +17,22 @@
 
   <style>
     * { box-sizing: border-box; margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif; }
-    html, body { background-color: #0f172a !important; color: #f8fafc; width: 100vw; height: 100dvh; overflow: hidden; position: relative; user-select: none; border: none !important; outline: none !important; }
+    html, body {
+      background-color: #0f172a !important; color: #f8fafc;
+      width: 100vw; height: 100dvh; overflow: hidden; position: relative;
+      user-select: none; border: none !important; outline: none !important;
+      touch-action: none;
+    }
 
     #cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
     #ar-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
     #hud-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+
+    /* 快門閃光動畫層 */
+    #flash-layer {
+      position: absolute; inset: 0; z-index: 25; background: #ffffff;
+      opacity: 0; pointer-events: none; transition: opacity 0.28s ease-out;
+    }
 
     header {
       position: absolute; top: 0; left: 0; right: 0; z-index: 10;
@@ -40,9 +51,9 @@
     .controls {
       position: absolute; bottom: 16px; left: 10px; right: 10px; z-index: 10;
       display: flex; flex-direction: column; gap: 8px; align-items: center;
+      touch-action: auto;
     }
 
-    /* 可摺疊的高度與角度微調面板 */
     #tune-panel {
       display: none; flex-direction: column; gap: 8px;
       width: 100%; max-width: 360px;
@@ -67,9 +78,14 @@
       padding: 7px 11px !important; border-radius: 999px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
     }
     .ctrl-btn.active { background: #2563eb; border-color: #60a5fa; }
+    .ctrl-btn.snap-btn {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: #34d399; color: #ffffff; padding: 7px 14px !important;
+    }
     .slider-wrap { display: flex; align-items: center; gap: 5px; font-size: 0.78rem; color: #cbd5e1; }
-    .slider-wrap input[type="range"] { width: 72px; accent-color: #38bdf8; }
+    .slider-wrap input[type="range"] { width: 68px; accent-color: #38bdf8; }
 
+    /* 相機授權啟動遮罩 */
     #start-overlay {
       position: absolute; inset: 0; z-index: 20; background: rgba(15, 23, 42, 0.94);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -83,6 +99,27 @@
       font-size: 1rem; font-weight: 800; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.45); cursor: pointer;
     }
 
+    /* 影相預覽與儲存彈窗 */
+    #photo-modal {
+      display: none; position: absolute; inset: 0; z-index: 30;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(8px);
+      flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px !important; gap: 12px; touch-action: auto;
+    }
+    #photo-preview {
+      max-width: 90vw; max-height: 68dvh; border-radius: 14px;
+      border: 2px solid #38bdf8; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      -webkit-touch-callout: default; user-select: auto; pointer-events: auto;
+    }
+    .photo-hint { font-size: 0.8rem; color: #cbd5e1; text-align: center; }
+    .photo-actions { display: flex; gap: 10px; width: 100%; max-width: 340px; }
+    .photo-actions button {
+      flex: 1; padding: 12px 14px !important; border-radius: 999px; border: none;
+      font-size: 0.92rem; font-weight: 800; cursor: pointer;
+    }
+    .btn-save { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+    .btn-close { background: #334155; color: #f8fafc; }
+
     @keyframes pulse {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.6; }
@@ -94,6 +131,7 @@
   <video id="cam-video" autoplay muted playsinline></video>
   <canvas id="ar-canvas"></canvas>
   <canvas id="hud-canvas"></canvas>
+  <div id="flash-layer"></div>
 
   <header>
     <div class="brand">
@@ -104,7 +142,6 @@
   </header>
 
   <div class="controls">
-    <!-- 高度與三軸旋轉微調面板 -->
     <div id="tune-panel">
       <div class="tune-row">
         <span class="tune-label">⬆️ 高度</span>
@@ -113,17 +150,17 @@
       </div>
       <div class="tune-row">
         <span class="tune-label">↕️ 前後仰角</span>
-        <input type="range" id="rotx-slider" min="-180" max="180" step="5" value="0">
+        <input type="range" id="rotx-slider" min="-180" max="180" step="1" value="0">
         <span class="tune-val" id="val-rx">0°</span>
       </div>
       <div class="tune-row">
         <span class="tune-label">↔️ 水平朝向</span>
-        <input type="range" id="roty-slider" min="-180" max="180" step="5" value="0">
+        <input type="range" id="roty-slider" min="-180" max="180" step="1" value="0">
         <span class="tune-val" id="val-ry">0°</span>
       </div>
       <div class="tune-row">
         <span class="tune-label">🔄 左右側傾</span>
-        <input type="range" id="rotz-slider" min="-180" max="180" step="5" value="0">
+        <input type="range" id="rotz-slider" min="-180" max="180" step="1" value="0">
         <span class="tune-val" id="val-rz">0°</span>
       </div>
       <div class="tune-actions">
@@ -132,21 +169,31 @@
       </div>
     </div>
 
-    <!-- 主控按鈕列 -->
     <div class="ctrl-bar">
       <div class="slider-wrap">
         <span>大小</span>
-        <input type="range" id="scale-slider" min="0.5" max="3.5" step="0.1" value="1.5">
+        <input type="range" id="scale-slider" min="0.5" max="3.5" step="0.05" value="1.5">
       </div>
-      <button type="button" id="tune-btn" class="ctrl-btn">🎛️ 高度／角度</button>
+      <button type="button" id="snap-btn" class="ctrl-btn snap-btn">📸 影相</button>
+      <button type="button" id="tune-btn" class="ctrl-btn">🎛️ 微調</button>
       <button type="button" id="pose-btn" class="ctrl-btn">🔄 企於卡面</button>
       <button type="button" id="pin-btn" class="ctrl-btn">📌 定格</button>
     </div>
   </div>
 
+  <!-- 影相預覽與儲存視窗 -->
+  <div id="photo-modal">
+    <img id="photo-preview" alt="AR 打卡相片預覽">
+    <p class="photo-hint">💡 按下方「儲存／分享」，或長按上方相片儲存至手機相簿</p>
+    <div class="photo-actions">
+      <button type="button" id="save-photo-btn" class="btn-save">💾 儲存／分享相片</button>
+      <button type="button" id="close-photo-btn" class="btn-close">✕ 返回繼續影</button>
+    </div>
+  </div>
+
   <div id="start-overlay">
     <h2>📱 開啟實景 QR Code 追蹤</h2>
-    <p>授權開啟相機後，將鏡頭對準金屬卡或貼紙上的 QR Code，您的專屬 3D 作品便會固定在卡片上！</p>
+    <p>授權開啟相機後，將鏡頭對準金屬卡或貼紙上的 QR Code，可用雙指縮放旋轉並一鍵影相打卡！</p>
     <button type="button" id="start-btn" class="start-btn">📷 點擊啟動 AR 相機</button>
   </div>
 
@@ -155,18 +202,20 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     // 🔧 必改：請貼上您真實的 Supabase 儲存桶網址（結尾不要加 /）
-    const MODEL_BASE_URL = 'https://dplydvtyldexajfteknp.supabase.co/storage/v1/object/public/models';
+    const MODEL_BASE_URL = 'https://您的專案ID.supabase.co/storage/v1/object/public/models';
 
     const video = document.getElementById('cam-video');
     const arCanvas = document.getElementById('ar-canvas');
     const hudCanvas = document.getElementById('hud-canvas');
     const hudCtx = hudCanvas.getContext('2d');
+    const flashLayer = document.getElementById('flash-layer');
     const statusEl = document.getElementById('model-status');
     const badgeEl = document.getElementById('track-badge');
     const overlay = document.getElementById('start-overlay');
     const startBtn = document.getElementById('start-btn');
 
     const scaleSlider = document.getElementById('scale-slider');
+    const snapBtn = document.getElementById('snap-btn');
     const poseBtn = document.getElementById('pose-btn');
     const pinBtn = document.getElementById('pin-btn');
     const tuneBtn = document.getElementById('tune-btn');
@@ -177,6 +226,11 @@
     const rotzSlider = document.getElementById('rotz-slider');
     const spinBtn = document.getElementById('spin-btn');
     const resetBtn = document.getElementById('reset-btn');
+
+    const photoModal = document.getElementById('photo-modal');
+    const photoPreview = document.getElementById('photo-preview');
+    const savePhotoBtn = document.getElementById('save-photo-btn');
+    const closePhotoBtn = document.getElementById('close-photo-btn');
 
     const valHeight = document.getElementById('val-height');
     const valRx = document.getElementById('val-rx');
@@ -195,7 +249,8 @@
     const FOV_DEG = 60;
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(FOV_DEG, window.innerWidth / window.innerHeight, 0.05, 100);
-    const renderer = new THREE.WebGLRenderer({ canvas: arCanvas, alpha: true, antialias: true });
+    // 開啟 preserveDrawingBuffer 以確保影相擷取 3D 畫布永不空白
+    const renderer = new THREE.WebGLRenderer({ canvas: arCanvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -210,7 +265,6 @@
     dirLight2.position.set(-3, -2, 3);
     scene.add(dirLight2);
 
-    // 階層：markerGroup -> orientGroup -> heightGroup -> scaleGroup -> spinGroup -> adjustRotGroup -> model
     const markerGroup = new THREE.Group();
     markerGroup.visible = false;
     scene.add(markerGroup);
@@ -245,7 +299,7 @@
     function loadModel(id) {
       if (loadingId === id) return;
       if (MODEL_BASE_URL.includes('您的專案ID')) {
-        statusEl.textContent = '⚠️ 請先在 index.html 第 127 行填入真實的 Supabase MODEL_BASE_URL';
+        statusEl.textContent = '⚠️ 請先在 index.html 填入真實的 Supabase MODEL_BASE_URL';
         return;
       }
       loadingId = id;
@@ -275,7 +329,7 @@
 
           adjustRotGroup.add(model);
           isModelReady = true;
-          statusEl.textContent = `✅ 作品 #${id} 已就緒 ｜ 對準 QR Code 即可顯示`;
+          statusEl.textContent = `✅ 作品 #${id} 已就緒 ｜ 雙指可縮放旋轉，按「📸 影相」打卡`;
           badgeEl.textContent = '🔍 請對準卡片 QR Code';
           badgeEl.className = 'badge';
         },
@@ -372,6 +426,199 @@
           markerGroup.position.set(0, -0.1, -3.2);
           markerGroup.quaternion.identity();
         }
+      }
+    });
+
+    // ---------------- 📸 一鍵影相合成與儲存 ----------------
+    let latestPhotoBlob = null;
+    let latestPhotoUrl = '';
+
+    function captureArPhoto() {
+      if (video.readyState < video.HAVE_ENOUGH_DATA) return;
+
+      // 快門白光閃動回饋
+      flashLayer.style.opacity = '0.85';
+      setTimeout(() => { flashLayer.style.opacity = '0'; }, 80);
+
+      // 立即強制渲染最新一格 3D 畫面
+      renderer.render(scene, camera);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.round(window.innerWidth * dpr);
+      const ph = Math.round(window.innerHeight * dpr);
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = pw;
+      outCanvas.height = ph;
+      const ctx = outCanvas.getContext('2d');
+
+      // 1. 按 object-fit: cover 精準繪製相機實景底圖
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const coverScale = Math.max(pw / vw, ph / vh);
+      const drawW = vw * coverScale;
+      const drawH = vh * coverScale;
+      const dx = (pw - drawW) * 0.5;
+      const dy = (ph - drawH) * 0.5;
+      ctx.drawImage(video, dx, dy, drawW, drawH);
+
+      // 2. 1:1 疊加 Three.js 3D AR 模型層
+      ctx.drawImage(arCanvas, 0, 0, pw, ph);
+
+      // 3. 繪製底部開放日紀念打卡水印條
+      const barH = Math.round(44 * dpr);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, ph - barH, pw, barH);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = `700 ${Math.round(14 * dpr)}px -apple-system, "PingFang HK", "Microsoft JhengHei", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`嶺南中學 2026 開放日 ｜ STEAM AI × AR 創科造物站  #${currentId}`, pw / 2, ph - barH / 2);
+
+      // 轉為 PNG 並顯示預覽彈窗
+      outCanvas.toBlob((blob) => {
+        if (!blob) return;
+        if (latestPhotoUrl) URL.revokeObjectURL(latestPhotoUrl);
+        latestPhotoBlob = blob;
+        latestPhotoUrl = URL.createObjectURL(blob);
+        photoPreview.src = latestPhotoUrl;
+        photoModal.style.display = 'flex';
+      }, 'image/png');
+    }
+
+    snapBtn.addEventListener('click', captureArPhoto);
+
+    savePhotoBtn.addEventListener('click', async () => {
+      if (!latestPhotoBlob) return;
+      const fileName = `LNSS_OpenDay_AR_${currentId}.png`;
+      const photoFile = new File(Array.of(latestPhotoBlob), fileName, { type: 'image/png' });
+
+      // 優先使用手機原生分享選單（iPhone 可直接「儲存影像」至相簿或轉發 WhatsApp）
+      if (navigator.canShare && navigator.canShare({ files: Array.of(photoFile) })) {
+        try {
+          await navigator.share({
+            files: Array.of(photoFile),
+            title: `嶺南中學開放日 AR 作品 #${currentId}`
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      // 備援方案（Android Chrome / 桌面瀏覽器直接下載 PNG）
+      const a = document.createElement('a');
+      a.href = latestPhotoUrl;
+      a.download = fileName;
+      a.click();
+    });
+
+    closePhotoBtn.addEventListener('click', () => {
+      photoModal.style.display = 'none';
+    });
+
+    // ---------------- 單指拖曳 ＋ 雙指縮放／旋轉手勢 ----------------
+    let gestureMode = 'none';
+    let lastX = 0;
+    let lastY = 0;
+    let lastPinchDist = 0;
+    let lastPinchAngle = 0;
+    let curRx = 0;
+    let curRy = 0;
+    let curScale = parseFloat(scaleSlider.value);
+
+    function wrapDeg(deg) {
+      return ((deg + 180) % 360 + 360) % 360 - 180;
+    }
+
+    function pauseAutoSpinOnTouch() {
+      if (autoSpin) {
+        autoSpin = false;
+        spinBtn.classList.add('active');
+        spinBtn.textContent = '▶️ 恢復自轉';
+      }
+    }
+
+    function getTouchMetrics(t1, t2) {
+      const dx = t2.clientX - t1.clientX;
+      const dy = t2.clientY - t1.clientY;
+      return { dist: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) };
+    }
+
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    document.addEventListener('gesturechange', (e) => e.preventDefault());
+
+    document.addEventListener('touchstart', (e) => {
+      if (!isModelReady) return;
+      if (e.target.closest('.controls, #start-overlay, #photo-modal, header')) return;
+
+      curRx = parseFloat(rotxSlider.value);
+      curRy = parseFloat(rotySlider.value);
+      curScale = parseFloat(scaleSlider.value);
+
+      if (e.touches.length === 1) {
+        gestureMode = 'single';
+        const t = e.touches.item(0);
+        lastX = t.clientX;
+        lastY = t.clientY;
+      } else if (e.touches.length === 2) {
+        gestureMode = 'pinch';
+        const m = getTouchMetrics(e.touches.item(0), e.touches.item(1));
+        lastPinchDist = m.dist;
+        lastPinchAngle = m.angle;
+        pauseAutoSpinOnTouch();
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchmove', (e) => {
+      if (gestureMode === 'none' || !isModelReady) return;
+      if (e.target.closest('.controls, #start-overlay, #photo-modal, header')) return;
+      e.preventDefault();
+
+      if (gestureMode === 'single' && e.touches.length === 1) {
+        const t = e.touches.item(0);
+        const dx = t.clientX - lastX;
+        const dy = t.clientY - lastY;
+        lastX = t.clientX;
+        lastY = t.clientY;
+
+        pauseAutoSpinOnTouch();
+        curRy = wrapDeg(curRy + dx * 0.55);
+        curRx = wrapDeg(curRx + dy * 0.45);
+        rotySlider.value = String(Math.round(curRy));
+        rotxSlider.value = String(Math.round(curRx));
+        applyAdjustments();
+      } else if (gestureMode === 'pinch' && e.touches.length === 2) {
+        const m = getTouchMetrics(e.touches.item(0), e.touches.item(1));
+
+        if (lastPinchDist > 10) {
+          const ratio = m.dist / lastPinchDist;
+          curScale = Math.min(3.5, Math.max(0.5, curScale * ratio));
+          scaleSlider.value = curScale.toFixed(2);
+          scaleGroup.scale.setScalar(curScale);
+        }
+
+        let deltaRad = m.angle - lastPinchAngle;
+        if (deltaRad > Math.PI) deltaRad -= Math.PI * 2;
+        if (deltaRad < -Math.PI) deltaRad += Math.PI * 2;
+
+        curRy = wrapDeg(curRy - THREE.MathUtils.radToDeg(deltaRad));
+        rotySlider.value = String(Math.round(curRy));
+        applyAdjustments();
+
+        lastPinchDist = m.dist;
+        lastPinchAngle = m.angle;
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchend', (e) => {
+      if (e.touches.length === 1) {
+        gestureMode = 'single';
+        const t = e.touches.item(0);
+        lastX = t.clientX;
+        lastY = t.clientY;
+      } else if (e.touches.length === 0) {
+        gestureMode = 'none';
       }
     });
 
@@ -481,7 +728,6 @@
       r3.set(r3.x, -r3.y, -r3.z);
       const pos = new THREE.Vector3(t.x, -t.y, -t.z);
 
-      // 防異常翻轉檢查：確保 QR 卡面法線始終朝向相機一側
       const toCam = pos.clone().negate().normalize();
       if (r3.dot(toCam) < 0.05) return null;
 
