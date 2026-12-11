@@ -3,284 +3,246 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>501室 AR 攤位工作台 — 雙線隊列升級版</title>
+  <title>501室 AR 攤位工作台 — 零金鑰外洩安全版</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif; }
-    html, body { background-color: #f1f5f9 !important; margin: 0 !important; padding: 0 !important; border: none !important; color: #1e293b; }
-    body { padding: 20px 14px !important; }
-    .card { max-width: 620px; margin: 0 auto; background: #ffffff; padding: 22px; border-radius: 14px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); }
-    h2 { margin: 0 0 4px; color: #0f172a; font-size: 1.28rem; }
-    .sub { margin: 0 0 14px; color: #64748b; font-size: 0.85rem; }
-
-    details { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
-    summary { font-weight: 700; cursor: pointer; color: #334155; font-size: 0.9rem; }
+    html, body { background: #f1f5f9; margin: 0; padding: 20px 14px; color: #1e293b; }
+    .card { max-width: 640px; margin: 0 auto; background: #fff; padding: 22px; border-radius: 14px; box-shadow: 0 6px 18px rgba(15,23,42,0.08); }
+    h2 { margin: 0 0 4px; color: #0f172a; font-size: 1.25rem; }
+    .sub { margin: 0 0 12px; color: #64748b; font-size: 0.85rem; }
+    .key-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; background: #fef2f2; border: 1px solid #fecaca; }
+    .key-bar.ready { background: #ecfdf5; border-color: #a7f3d0; }
+    .key-status { font-size: 0.85rem; font-weight: 800; color: #dc2626; }
+    .key-bar.ready .key-status { color: #059669; }
     .warn-box { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 8px 12px; font-size: 0.82rem; color: #92400e; font-weight: 700; margin-bottom: 12px; }
-
-    .sec-title { font-size: 0.98rem; font-weight: 800; color: #0f172a; border-left: 4px solid #2563eb; padding-left: 8px; margin: 16px 0 10px; }
-
-    label { display: block; font-weight: 700; margin: 8px 0 4px; font-size: 0.86rem; color: #334155; }
-    input[type="text"], input[type="password"] {
-      width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; background: #fff;
-    }
-
+    .sec-title { font-size: 0.96rem; font-weight: 800; color: #0f172a; border-left: 4px solid #2563eb; padding-left: 8px; margin: 16px 0 10px; display: flex; justify-content: space-between; align-items: center; }
+    input[type="text"] { width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1.15rem; font-weight: 800; text-align: center; color: #2563eb; }
     .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-    button {
-      flex: 1; padding: 11px 14px; border: none; border-radius: 8px;
-      font-size: 0.92rem; font-weight: 700; cursor: pointer; text-align: center;
-    }
-    .btn-print { background: #059669; color: #fff; }
-    .btn-next { background: #2563eb; color: #fff; }
-    .btn-self { background: #d97706; color: #fff; }
-    button:active { transform: scale(0.98); }
-
-    #print-area {
-      margin: 12px auto 8px; padding: 12px; width: 184px;
-      border: 2px dashed #94a3b8; border-radius: 10px;
-      display: flex; flex-direction: column; align-items: center; background: #ffffff;
-    }
-    #qr-label { margin-top: 6px; font-weight: 800; font-size: 0.95rem; letter-spacing: 1px; color: #000000; }
-
-    /* 待綁定隊列清單 */
+    button { flex: 1; padding: 10px 12px; border: none; border-radius: 8px; font-size: 0.88rem; font-weight: 700; cursor: pointer; color: #fff; }
+    .btn-print { background: #059669; } .btn-ai { background: #2563eb; } .btn-phone { background: #d97706; }
+    .btn-key { background: #0f172a; flex: 0 0 auto; font-size: 0.8rem; padding: 7px 11px; }
+    .btn-wipe { background: #dc2626; flex: 0 0 auto; font-size: 0.8rem; padding: 7px 11px; }
+    #print-area { margin: 12px auto 8px; padding: 12px; width: 184px; border: 2px dashed #94a3b8; border-radius: 10px; display: flex; flex-direction: column; align-items: center; background: #fff; }
+    #qr-label { margin-top: 6px; font-weight: 800; font-size: 0.95rem; letter-spacing: 1px; color: #000; }
     #queue-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-height: 300px; overflow-y: auto; }
-    .q-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0;
-    }
+    .q-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; }
     .q-item.done { background: #ecfdf5; border-color: #a7f3d0; }
-    .q-id { font-weight: 800; font-size: 1.02rem; color: #0f172a; min-width: 72px; }
+    .q-id { font-weight: 800; color: #0f172a; min-width: 72px; }
     .q-status { font-size: 0.82rem; font-weight: 700; color: #d97706; flex: 1; }
     .q-item.done .q-status { color: #059669; }
-    .q-btn {
-      flex: 0 0 auto; padding: 7px 12px; font-size: 0.82rem; border-radius: 6px;
-      background: #2563eb; color: #fff; cursor: pointer; font-weight: 700;
-    }
+    .q-btn { flex: 0 0 auto; padding: 7px 12px; font-size: 0.8rem; border-radius: 6px; background: #2563eb; }
     .q-link { font-size: 0.8rem; color: #0284c7; text-decoration: none; font-weight: 700; }
-
+    #guest-qr-modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.85); z-index: 50; align-items: center; justify-content: center; padding: 20px; }
+    .modal-box { background: #fff; padding: 22px; border-radius: 14px; max-width: 360px; width: 100%; text-align: center; }
+    #guest-unlock-qr { display: flex; justify-content: center; margin: 14px 0; }
     @media print {
       body * { visibility: hidden; }
       #print-area, #print-area * { visibility: visible; }
-      #print-area {
-        position: fixed; left: 0; top: 0; margin: 0; padding: 2mm;
-        width: 100%; border: none; box-shadow: none;
-      }
+      #print-area { position: fixed; left: 0; top: 0; margin: 0; padding: 2mm; width: 100%; border: none; }
       @page { margin: 0; }
     }
   </style>
 </head>
 <body>
-
 <div class="card">
   <h2>🚀 501室 WebAR 雙線出碼工作台</h2>
-  <p class="sub">嶺南中學 2026 開放日 ｜ Tripo Pro 多任務並行 × 手機自攜 .glb 特快線</p>
+  <p class="sub">零金鑰放上 GitHub 安全版 ｜ 實體卡永久免 Key 讀取 3D 模型</p>
+
+  <div id="key-bar" class="key-bar">
+    <span id="key-status" class="key-status">🔒 未載入本機上傳金鑰（請匯入 onsite-secret.key.json）</span>
+    <div style="display:flex;gap:6px;">
+      <input type="file" id="key-file-picker" accept=".json" style="display:none">
+      <button type="button" id="load-key-btn" class="btn-key">🔑 匯入金鑰檔</button>
+      <button type="button" id="manual-key-btn" class="btn-key" style="background:#475569;">✍️ 手動貼上</button>
+      <button type="button" id="wipe-key-btn" class="btn-wipe">🧹 活動後清除金鑰</button>
+    </div>
+  </div>
 
   <div class="warn-box">
-    🖨️ 列印必睇口訣：確認右上角顯示「<strong>1 張紙</strong>」｜ 頁面：<strong>自訂 1</strong> ｜ 紙張：<strong>C 30x40 mm</strong> ｜ 邊界：<strong>最小值</strong> ｜ 縮放：<strong>90</strong>
+    🖨️ 列印必睇：確認右上角「<strong>1 張紙</strong>」｜ 頁面：<strong>自訂 1</strong> ｜ 紙張：<strong>C 30x40 mm</strong> ｜ 邊界：<strong>最小值</strong> ｜ 縮放：<strong>90</strong>
   </div>
 
-  <details id="cfg-box" open>
-    <summary>⚙️ Supabase 金鑰設定（預備日貼上 Publishable Key 一次即可）</summary>
-    <label>GitHub Pages 展示網址</label>
-    <input type="text" id="base-url" value="https://chwong-lnss.github.io/openday2026/" oninput="onConfigChange()">
+  <div class="sec-title"><span>1️⃣ 入口派卡區（實體卡印乾淨網址，永久有效）</span></div>
+  <input type="text" id="model-id" value="001">
+  <div id="print-area"><div id="qrcode"></div><div id="qr-label">LNSS #001</div></div>
 
-    <label>Supabase Project URL（已預填）</label>
-    <input type="text" id="sb-url" value="https://dplydvtyldexajfteknp.supabase.co" oninput="onConfigChange()">
-
-    <label>Supabase Publishable Key（必填：貼上 sb_publishable_...）</label>
-    <input type="password" id="sb-key" placeholder="貼上 sb_publishable_..." oninput="onConfigChange()">
-
-    <label>儲存桶名稱</label>
-    <input type="text" id="sb-bucket" value="models" oninput="onConfigChange()">
-  </details>
-
-  <!-- 第一區：入口印卡派號 -->
-  <div class="sec-title">1️⃣ 入口派卡區（印完貼上 PVC 卡，按對應分流掣自動跳下一號）</div>
-
-  <label>下一個準備印製的卡號</label>
-  <input type="text" id="model-id" value="001" oninput="makeQR()" style="font-size:1.25rem; font-weight:800; text-align:center; color:#2563eb;">
-
-  <div id="print-area">
-    <div id="qrcode"></div>
-    <div id="qr-label">LNSS #001</div>
-  </div>
-
+  <div class="row"><button type="button" id="print-btn" class="btn-print">🖨️ 1. 列印標籤貼紙（貼在實體 PVC 卡上）</button></div>
   <div class="row">
-    <button type="button" class="btn-print" onclick="window.print()">🖨️ 1. 列印標籤貼紙</button>
-  </div>
-  <div class="row">
-    <button type="button" class="btn-next" onclick="issueCard('ai')">💻 2A. 派發（去電腦整 Tripo）+1</button>
-    <button type="button" class="btn-self" onclick="issueCard('phone')">📱 2B. 派發（訪客手機自傳）+1</button>
+    <button type="button" id="issue-ai-btn" class="btn-ai">💻 2A. 派發（去電腦整 Tripo）+1</button>
+    <button type="button" id="issue-phone-btn" class="btn-phone">📱 2B. 派發（彈出現場手機自傳碼）+1</button>
   </div>
 
-  <!-- 第二區：非同步待綁定隊列 -->
-  <div class="sec-title" style="margin-top:22px;">2️⃣ 待綁定號碼隊列（Tripo Pro 算好邊個先，就撳邊行上傳）</div>
+  <div class="sec-title" style="margin-top:22px;">
+    <span>2️⃣ 待綁定號碼隊列</span>
+    <button type="button" id="clear-q-btn" style="flex:0 0 auto;background:#94a3b8;padding:4px 10px;font-size:0.76rem;">清空清單</button>
+  </div>
   <input type="file" id="hidden-glb-picker" accept=".glb" style="display:none">
   <div id="queue-list"></div>
 </div>
 
-<script>
-  const DEFAULT_BASE_URL = 'https://chwong-lnss.github.io/openday2026/';
-  const DEFAULT_SB_URL = 'https://dplydvtyldexajfteknp.supabase.co';
-  const STORAGE_PREFIX = 'lnss26_v2_';
-  const FIELDS = Array.of('base-url', 'sb-url', 'sb-key', 'sb-bucket', 'model-id');
-  const cleanIdRegex = new RegExp('[^a-zA-Z0-9_-]', 'g');
+<div id="guest-qr-modal">
+  <div class="modal-box">
+    <h3 id="modal-title" style="margin:0 0 6px;color:#0f172a;">📱 訪客手機自傳專用碼</h3>
+    <p style="font-size:0.82rem;color:#475569;margin:0;">請已備有 .glb 檔的來賓<strong>先掃描此螢幕 QR Code</strong> 上傳檔案；完成後即可用實體 PVC 卡永久召喚 AR！</p>
+    <div id="guest-unlock-qr"></div>
+    <button type="button" id="close-modal-btn" style="width:100%;background:#0f172a;">✅ 來賓已掃描，關閉視窗</button>
+  </div>
+</div>
 
-  let queueItems = Array.of();
-  try {
-    const savedQ = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'queue') || 'null');
-    if (Array.isArray(savedQ)) queueItems = savedQ;
-  } catch (_) {}
+<script type="module">
+  import { CONFIG, sanitizeId } from './js/config.js';
 
-  FIELDS.forEach(id => {
-    const saved = localStorage.getItem(STORAGE_PREFIX + id);
-    if (saved) document.getElementById(id).value = saved;
+  const PREFIX = 'lnss26_safe_';
+  const KEY_STORAGE = PREFIX + 'onsite_pub_key';
+  const idInput = document.getElementById('model-id');
+  const keyBar = document.getElementById('key-bar');
+  const keyStatus = document.getElementById('key-status');
+  const keyFilePicker = document.getElementById('key-file-picker');
+  const hiddenPicker = document.getElementById('hidden-glb-picker');
+
+  if (localStorage.getItem(PREFIX + 'id')) idInput.value = localStorage.getItem(PREFIX + 'id');
+  let queueItems = JSON.parse(localStorage.getItem(PREFIX + 'queue') || 'null') || Array.of();
+  let activeUploadId = null;
+
+  function getOnsiteKey() { return (localStorage.getItem(KEY_STORAGE) || '').trim(); }
+
+  function refreshKeyUi() {
+    const k = getOnsiteKey();
+    if (k) {
+      keyBar.classList.add('ready');
+      keyStatus.textContent = `🟢 本機金鑰已就緒（${k.slice(0, 18)}...｜僅存於此電腦）`;
+    } else {
+      keyBar.classList.remove('ready');
+      keyStatus.textContent = '🔒 未載入本機上傳金鑰（請匯入 onsite-secret.key.json）';
+    }
+  }
+
+  document.getElementById('load-key-btn').addEventListener('click', () => keyFilePicker.click());
+  keyFilePicker.addEventListener('change', async () => {
+    const f = keyFilePicker.files.item(0);
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const k = (data.SUPABASE_PUBLISHABLE_KEY || '').trim();
+      if (!k) throw new Error('找不到 SUPABASE_PUBLISHABLE_KEY');
+      localStorage.setItem(KEY_STORAGE, k);
+      refreshKeyUi();
+    } catch (err) { alert('讀取金鑰檔失敗：' + err.message); }
   });
 
-  if (localStorage.getItem(STORAGE_PREFIX + 'sb-key')) {
-    document.getElementById('cfg-box').removeAttribute('open');
-  }
+  document.getElementById('manual-key-btn').addEventListener('click', () => {
+    const k = prompt('請貼上 Supabase Publishable Key（sb_publishable_...）：', getOnsiteKey());
+    if (k && k.trim()) { localStorage.setItem(KEY_STORAGE, k.trim()); refreshKeyUi(); }
+  });
 
-  function sanitizeId(raw) {
-    return (raw || '').trim().replace(cleanIdRegex, '') || '001';
-  }
-
-  function onConfigChange() {
-    FIELDS.forEach(id => {
-      localStorage.setItem(STORAGE_PREFIX + id, document.getElementById(id).value.trim());
-    });
-    makeQR();
-  }
-
-  function saveQueue() {
-    localStorage.setItem(STORAGE_PREFIX + 'queue', JSON.stringify(queueItems.slice(0, 40)));
-    renderQueue();
-  }
+  document.getElementById('wipe-key-btn').addEventListener('click', () => {
+    if (confirm('確定清除此電腦儲存的本機金鑰嗎？（已派發的實體卡仍然永久有效！）')) {
+      localStorage.removeItem(KEY_STORAGE);
+      refreshKeyUi();
+    }
+  });
 
   function makeQR() {
-    localStorage.setItem(STORAGE_PREFIX + 'model-id', document.getElementById('model-id').value.trim());
-    const base = (document.getElementById('base-url').value.trim() || DEFAULT_BASE_URL).replace(/\/?$/, '/');
-    const id = sanitizeId(document.getElementById('model-id').value);
-    const targetUrl = `${base}?id=${encodeURIComponent(id)}`;
-
-    const container = document.getElementById('qrcode');
-    container.innerHTML = '';
-    new QRCode(container, {
-      text: targetUrl,
-      width: 148,
-      height: 148,
-      colorDark: '#000000',
-      colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.M
-    });
+    const id = sanitizeId(idInput.value);
+    localStorage.setItem(PREFIX + 'id', id);
+    const cleanCardUrl = `${CONFIG.BASE_URL}?id=${encodeURIComponent(id)}`;
+    const box = document.getElementById('qrcode'); box.innerHTML = '';
+    new QRCode(box, { text: cleanCardUrl, width: 148, height: 148, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.M });
     document.getElementById('qr-label').textContent = `LNSS #${id}`;
   }
 
+  function saveQueue() {
+    localStorage.setItem(PREFIX + 'queue', JSON.stringify(queueItems.slice(0, 40)));
+    renderQueue();
+  }
+
+  function showGuestSelfUploadModal(id) {
+    const k = getOnsiteKey();
+    if (!k) { alert('請先按頂部「🔑 匯入金鑰檔」載入 onsite-secret.key.json！'); return false; }
+    const unlockUrl = `${CONFIG.BASE_URL}?id=${encodeURIComponent(id)}#k=${encodeURIComponent(k)}`;
+    document.getElementById('modal-title').textContent = `📱 卡號 #${id} — 現場手機自傳碼`;
+    const qrBox = document.getElementById('guest-unlock-qr'); qrBox.innerHTML = '';
+    new QRCode(qrBox, { text: unlockUrl, width: 200, height: 200, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.L });
+    document.getElementById('guest-qr-modal').style.display = 'flex';
+    return true;
+  }
+
+  document.getElementById('close-modal-btn').addEventListener('click', () => {
+    document.getElementById('guest-qr-modal').style.display = 'none';
+  });
+
   function issueCard(mode) {
-    const input = document.getElementById('model-id');
-    const id = sanitizeId(input.value);
-
-    // 移除同號舊紀錄，置頂加入隊列
-    queueItems = queueItems.filter(item => item.id !== id);
-    if (mode === 'phone') {
-      queueItems.unshift({ id, status: '📱 訪客手機自助上傳中', done: true });
-    } else {
-      queueItems.unshift({ id, status: '⏳ 等待 Tripo .glb 綁定...', done: false });
-    }
+    const id = sanitizeId(idInput.value);
+    if (mode === 'phone' && !showGuestSelfUploadModal(id)) return;
+    queueItems = queueItems.filter(x => x.id !== id);
+    queueItems.unshift(mode === 'phone'
+      ? { id, status: '📱 已彈出現場手機自傳碼', done: true }
+      : { id, status: '⏳ 等待 Tripo .glb 綁定...', done: false }
+    );
     saveQueue();
-
     const num = parseInt(id, 10);
-    input.value = isNaN(num) ? '001' : String(num + 1).padStart(3, '0');
+    idInput.value = isNaN(num) ? '001' : String(num + 1).padStart(3, '0');
     makeQR();
   }
 
-  let activeUploadId = null;
-  const hiddenPicker = document.getElementById('hidden-glb-picker');
-
-  window.pickForId = function(id) {
-    activeUploadId = id;
-    hiddenPicker.value = '';
-    hiddenPicker.click();
-  };
+  function renderQueue() {
+    const listEl = document.getElementById('queue-list');
+    if (!queueItems.length) {
+      listEl.innerHTML = '<div style="font-size:0.84rem;color:#64748b;text-align:center;padding:12px;">尚未派發卡片，印卡後按上方「2A / 2B」即會顯示於此</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    queueItems.forEach(item => {
+      const row = document.createElement('div');
+      row.className = `q-item ${item.done ? 'done' : ''}`;
+      row.innerHTML = `
+        <span class="q-id">LNSS #${item.id}</span>
+        <span class="q-status">${item.status}</span>
+        <a class="q-link" href="${CONFIG.BASE_URL}?id=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">預覽</a>
+      `;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'q-btn';
+      btn.textContent = item.done ? '🔄 重傳' : '📂 揀 .glb 綁定';
+      btn.addEventListener('click', () => {
+        if (!getOnsiteKey()) { alert('請先按頂部「🔑 匯入金鑰檔」載入 onsite-secret.key.json！'); return; }
+        activeUploadId = item.id; hiddenPicker.value = ''; hiddenPicker.click();
+      });
+      row.appendChild(btn); listEl.appendChild(row);
+    });
+  }
 
   hiddenPicker.addEventListener('change', async () => {
     const file = hiddenPicker.files.item(0);
-    if (!file || !activeUploadId) return;
-
+    const k = getOnsiteKey();
+    if (!file || !activeUploadId || !k) return;
     const targetId = activeUploadId;
-    const sbUrl = (document.getElementById('sb-url').value.trim() || DEFAULT_SB_URL).replace(/\/+$/, '');
-    const sbKey = document.getElementById('sb-key').value.trim();
-    const bucket = document.getElementById('sb-bucket').value.trim() || 'models';
-
-    if (!sbKey) {
-      alert('請先展開頂部設定欄，貼入 Supabase Publishable Key！');
-      document.getElementById('cfg-box').setAttribute('open', '');
-      return;
-    }
-
-    const row = queueItems.find(item => item.id === targetId);
-    if (row) {
-      row.status = `⏳ 正在上傳 (${(file.size / 1024 / 1024).toFixed(1)} MB)...`;
-      renderQueue();
-    }
-
+    const row = queueItems.find(x => x.id === targetId);
+    if (row) { row.status = `⏳ 上傳中 (${(file.size / 1024 / 1024).toFixed(1)} MB)...`; renderQueue(); }
     try {
-      if (window.supabase && window.supabase.createClient) {
-        const client = window.supabase.createClient(sbUrl, sbKey);
-        const { error } = await client.storage
-          .from(bucket)
-          .upload(`${targetId}.glb`, file, {
-            contentType: 'model/gltf-binary',
-            cacheControl: '3600',
-            upsert: true
-          });
-        if (error) throw error;
-      } else {
-        const headers = {
-          'apikey': sbKey,
-          'Content-Type': 'model/gltf-binary',
-          'x-upsert': 'true'
-        };
-        if (sbKey.startsWith('eyJ')) headers.Authorization = `Bearer ${sbKey}`;
-        const res = await fetch(`${sbUrl}/storage/v1/object/${bucket}/${targetId}.glb`, {
-          method: 'POST',
-          headers,
-          body: file
-        });
-        if (!res.ok) throw new Error(await res.text());
-      }
-
-      if (row) {
-        row.status = '✅ 已成功綁定 .glb！';
-        row.done = true;
-      }
-      saveQueue();
+      const client = window.supabase.createClient(CONFIG.SUPABASE_URL, k);
+      const { error } = await client.storage.from(CONFIG.BUCKET_NAME).upload(`${targetId}.glb`, file, {
+        contentType: 'model/gltf-binary', cacheControl: '3600', upsert: true
+      });
+      if (error) throw error;
+      if (row) { row.status = '✅ 已成功綁定 .glb！'; row.done = true; }
     } catch (err) {
-      if (row) {
-        row.status = `❌ 失敗：${err.message || err}`;
-        row.done = false;
-      }
-      saveQueue();
+      if (row) { row.status = `❌ 失敗：${err.message || err}`; row.done = false; }
     }
+    saveQueue();
   });
 
-  function renderQueue() {
-    const listEl = document.getElementById('queue-list');
-    const base = (document.getElementById('base-url').value.trim() || DEFAULT_BASE_URL).replace(/\/?$/, '/');
-    if (queueItems.length === 0) {
-      listEl.innerHTML = '<div style="font-size:0.84rem; color:#64748b; text-align:center; padding:12px;">尚未派發卡片，印卡後按上方「2A / 2B」即會顯示於此</div>';
-      return;
-    }
-    listEl.innerHTML = queueItems.map(item => `
-      <div class="q-item ${item.done ? 'done' : ''}">
-        <span class="q-id">LNSS #${item.id}</span>
-        <span class="q-status">${item.status}</span>
-        <a class="q-link" href="${base}?id=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">預覽</a>
-        <button type="button" class="q-btn" onclick="pickForId('${item.id}')">${item.done ? '🔄 重傳' : '📂 揀 .glb 綁定'}</button>
-      </div>
-    `).join('');
-  }
+  document.getElementById('clear-q-btn').addEventListener('click', () => {
+    if (confirm('確定清空目前待綁定隊列顯示嗎？')) { queueItems = Array.of(); saveQueue(); }
+  });
 
+  idInput.addEventListener('input', makeQR);
+  document.getElementById('print-btn').addEventListener('click', () => window.print());
+  document.getElementById('issue-ai-btn').addEventListener('click', () => issueCard('ai'));
+  document.getElementById('issue-phone-btn').addEventListener('click', () => issueCard('phone'));
+
+  refreshKeyUi();
   makeQR();
   renderQueue();
 </script>

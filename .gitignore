@@ -1,0 +1,5 @@
+*secret*
+*onsite-key*
+*.key.json
+2_KEEP_LOCAL_ONSITE_ONLY/
+.DS_Store
