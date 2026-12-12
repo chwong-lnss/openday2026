@@ -278,7 +278,15 @@ const posFilters = [
   new OneEuroFilter(1.5, 0.8, 1.0), // Y
   new OneEuroFilter(0.9, 0.3, 1.0)  // Z (extra smooth to stop size pulsing)
 ];
-const resetFilters = () => posFilters.forEach((f) => f.reset());
+const rotFilters = [
+  new OneEuroFilter(1.2, 0.5, 1.0), // Pitch (X)
+  new OneEuroFilter(1.2, 0.5, 1.0), // Yaw (Y)
+  new OneEuroFilter(1.5, 0.6, 1.0)  // Roll (Z)
+];
+const resetFilters = () => {
+  posFilters.forEach((f) => f.reset());
+  rotFilters.forEach((f) => f.reset());
+};
 
 let lastBBox = null;
 let lastSeen = 0;
@@ -341,7 +349,12 @@ function animate(now) {
             posFilters[1].filter(pose.pos.y, tSec),
             posFilters[2].filter(pose.pos.z, tSec)
           );
-          anchorGroup.quaternion.identity();
+          anchorGroup.rotation.set(
+            rotFilters[0].filter(pose.tilt.pitch, tSec),
+            rotFilters[1].filter(pose.tilt.yaw, tSec),
+            rotFilters[2].filter(pose.tilt.roll, tSec),
+            'ZXY'
+          );
           anchorGroup.visible = true;
           lastSeen = now;
           badgeEl.textContent = `🟢 穩定鎖定 #${currentId}`;
