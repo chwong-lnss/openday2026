@@ -27,7 +27,6 @@ const selfUpMsg = document.getElementById('self-up-msg');
 const urlParams = new URLSearchParams(window.location.search);
 let currentId = sanitizeId(urlParams.get('id') || '001');
 
-// Temporary booth key via URL hash (#k=...) — never sent to server, wiped immediately
 const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
 if (hashParams.get('k')) {
   sessionStorage.setItem('lnss_temp_booth_key', hashParams.get('k'));
@@ -85,19 +84,19 @@ dl2.position.set(-3, -2, 3);
 scene.add(dl2);
 
 // Strict nested transform hierarchy:
-// anchorGroup (QR position/depth only)
-//   └─ orientGroup (slight tabletop viewing tilt + glowing ground ring)
+// anchorGroup (QR position, depth & card tilt)
+//   └─ orientGroup (90° perpendicular to QR card surface by default)
 //        └─ offsetGroup (height slider only)
 //             └─ scaleGroup (size slider & pinch scale only)
-//                  └─ spinGroup (auto-spin Y only)
+//                  └─ spinGroup (optional auto-spin Y)
 //                       └─ rotateGroup (user pitch/yaw/roll sliders & touch drag/twist)
-//                            └─ modelMesh (feet bottom-center strictly at (0, 0, 0), facing +Z)
+//                            └─ modelMesh (feet bottom-center strictly at (0, 0, 0))
 const anchorGroup = new THREE.Group();
 anchorGroup.visible = false;
 scene.add(anchorGroup);
 
 const orientGroup = new THREE.Group();
-orientGroup.rotation.x = 0.22; // Slight natural viewing angle (~12.5 deg)
+orientGroup.rotation.x = Math.PI / 2; // Stand 90° upright on the QR code surface
 anchorGroup.add(orientGroup);
 
 const pedestalRing = new THREE.Mesh(
@@ -109,7 +108,7 @@ const pedestalRing = new THREE.Mesh(
     opacity: 0.72
   })
 );
-pedestalRing.rotation.x = -Math.PI / 2; // Lies flat under character's feet
+pedestalRing.rotation.x = -Math.PI / 2; // Sits flat on the QR code plane under the feet
 orientGroup.add(pedestalRing);
 
 const offsetGroup = new THREE.Group();
@@ -159,7 +158,6 @@ function loadModel(id) {
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
       const normScale = 1.0 / maxDim;
 
-      // Normalize so bounding box bottom-center (centerX, minY, centerZ) is strictly at (0, 0, 0)
       model.scale.setScalar(normScale);
       model.position.set(
         -center.x * normScale,
@@ -167,11 +165,10 @@ function loadModel(id) {
         -center.z * normScale
       );
 
-      // Standard glTF/Tripo models face +Z (toward camera) when rotation.y = 0
       rotateGroup.add(model);
 
       isModelReady = true;
-      statusEl.textContent = `✅ 作品 #${id} 已就緒 ｜ 雙指縮放旋轉，按「📸 影相」打卡`;
+      statusEl.textContent = `✅ 作品 #${id} 已就緒 ｜ 雙指縮放旋轉，按「📸 影相」或「📤 分享」打卡`;
       badgeEl.textContent = '🔍 請對準卡片 QR Code';
       badgeEl.className = 'badge';
     },
@@ -276,7 +273,7 @@ const detectQr = createQrDetector(video);
 const posFilters = [
   new OneEuroFilter(1.5, 0.8, 1.0), // X
   new OneEuroFilter(1.5, 0.8, 1.0), // Y
-  new OneEuroFilter(0.9, 0.3, 1.0)  // Z (extra smooth to stop size pulsing)
+  new OneEuroFilter(0.9, 0.3, 1.0)  // Z
 ];
 const rotFilters = [
   new OneEuroFilter(1.2, 0.5, 1.0), // Pitch (X)
@@ -338,7 +335,6 @@ function animate(now) {
           size: Math.max(maxX - minX, maxY - minY)
         };
 
-        // Pixel-perfect screen coordinates for the green overlay box
         const screenPts = mapVideoPointsToScreen(vp, vw, vh, sw, sh);
         drawBox(screenPts);
 
@@ -362,7 +358,6 @@ function animate(now) {
         }
       } else {
         drawBox(null);
-        // 1.5s grace period: keep model visible & frozen at last pose during brief drops
         if (now - lastSeen > GRACE_PERIOD_MS) {
           anchorGroup.visible = false;
           lastBBox = null;
