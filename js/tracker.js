@@ -42,10 +42,6 @@ export class OneEuroFilter {
   }
 }
 
-/**
- * Maps raw <video> pixel coordinates to viewport/canvas coordinates
- * accounting for CSS `object-fit: cover` scaling and center-cropping.
- */
 export function mapVideoPointsToScreen(videoPts, vw, vh, sw, sh) {
   const scale = Math.max(sw / vw, sh / vh);
   const offsetX = (vw * scale - sw) * 0.5;
@@ -56,11 +52,6 @@ export function mapVideoPointsToScreen(videoPts, vw, vh, sw, sh) {
   }));
 }
 
-/**
- * Stable 2.5D Card Anchoring:
- * Uses ONLY screen-space QR center (cx, cy) and average edge length (qrSizePx)
- * to compute a rock-solid 3D position without unstable 6DoF perspective tilt.
- */
 export function computeStable25DPose(screenPts, sw, sh, focalPx) {
   if (!screenPts || screenPts.length !== 4) return null;
 
@@ -80,32 +71,32 @@ export function computeStable25DPose(screenPts, sw, sh, focalPx) {
 
   const avgH = (topEdge + bottomEdge) * 0.5;
   const avgV = (leftEdge + rightEdge) * 0.5;
-  const qrSizePx = Math.max(avgH, avgV); // 用較長邊作距離基準，避免傾斜時公仔縮細
+  const qrSizePx = Math.max(avgH, avgV);
 
   if (!Number.isFinite(qrSizePx) || qrSizePx < 18) return null;
 
-  // 1. 深度與 3D 位置（安全限制範圍）
+  // 1. Depth & 3D position (clamped safely)
   const rawDepth = focalPx / qrSizePx;
   const depth = Math.min(12.0, Math.max(1.4, rawDepth));
   const worldX = ((cx - sw * 0.5) / focalPx) * depth;
   const worldY = -((cy - sh * 0.5) / focalPx) * depth;
   const worldZ = -depth;
 
-  // 2. 平面旋轉 Roll (Z軸)：平均上下兩邊角度，極度穩定
+  // 2. In-plane Roll (Z axis)
   const angTop = Math.atan2(screenPts[1].y - screenPts[0].y, screenPts[1].x - screenPts[0].x);
   const angBot = Math.atan2(screenPts[2].y - screenPts[3].y, screenPts[2].x - screenPts[3].x);
-  let roll = -Math.atan2(
+  const roll = -Math.atan2(
     Math.sin(angTop) + Math.sin(angBot),
     Math.cos(angTop) + Math.cos(angBot)
   );
 
-  // 3. 前後傾斜 Pitch (X軸)：由上下邊長縮短比例推算，限制在 ±55° 內防翻轉
-  const vhRatio = Math.min(1.0, Math.max(0.35, avgV / Math.max(avgH, 1)));
+  // 3. Forward/backward Pitch (X axis), clamped to ±70° for flat tabletop cards
+  const vhRatio = Math.min(1.0, Math.max(0.30, avgV / Math.max(avgH, 1)));
   const pitchMag = Math.acos(vhRatio);
-  const pitchDir = bottomEdge >= topEdge ? -1 : 1; // 卡片平放向鏡頭傾為負
-  const pitch = Math.max(-0.96, Math.min(0.96, pitchDir * pitchMag));
+  const pitchDir = bottomEdge >= topEdge ? -1 : 1;
+  const pitch = Math.max(-1.22, Math.min(1.22, pitchDir * pitchMag));
 
-  // 4. 左右偏轉 Yaw (Y軸)：由左右邊長差異推算，限制在 ±45° 內
+  // 4. Left/right Yaw (Y axis), clamped to ±45°
   const lrDiff = (rightEdge - leftEdge) / Math.max(avgV, 1);
   const yaw = Math.max(-0.78, Math.min(0.78, lrDiff * 2.2));
 
