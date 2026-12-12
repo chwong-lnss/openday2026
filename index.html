@@ -51,6 +51,7 @@
     <div class="ctrl-bar">
       <div class="slider-wrap"><span>大小</span><input type="range" id="scale-slider" min="0.5" max="3.5" step="0.05" value="1.35"></div>
       <button type="button" id="snap-btn" class="ctrl-btn snap-btn">📸 影相</button>
+      <button type="button" id="share-btn" class="ctrl-btn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;">📤 分享</button>
       <button type="button" id="tune-btn" class="ctrl-btn">🎛️ 微調</button>
       <button type="button" id="pose-btn" class="ctrl-btn">🔄 企於卡面</button>
       <button type="button" id="pin-btn" class="ctrl-btn">📌 定格</button>
@@ -59,9 +60,10 @@
 
   <div id="photo-modal">
     <img id="photo-preview" alt="AR 打卡相片預覽">
-    <p class="photo-hint">💡 按下方「儲存／分享」，或長按上方相片儲存至手機相簿</p>
+    <p class="photo-hint">💡 按下方「儲存／分享」發佈 Story，或按「WhatsApp 邀請朋友」一齊嚟開放日！</p>
     <div class="photo-actions">
       <button type="button" id="save-photo-btn" class="btn-save">💾 儲存／分享相片</button>
+      <button type="button" id="wa-share-btn" class="btn-save" style="background:#25D366;color:#fff;">💬 WhatsApp 邀請朋友</button>
       <button type="button" id="close-photo-btn" class="btn-close">✕ 返回繼續影</button>
     </div>
   </div>
