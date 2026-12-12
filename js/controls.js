@@ -37,15 +37,20 @@ export function setupControls(ctx) {
   const waShareBtn = document.getElementById('wa-share-btn');
   const closePhotoBtn = document.getElementById('close-photo-btn');
 
-  let autoSpin = true;
-  let tabletopTilt = true;
+  // Stand still at 90° on the QR code by default
+  let autoSpin = false;
+  let standOnCard90 = true;
   let isPinned = false;
+
+  spinBtn.classList.add('active');
+  spinBtn.textContent = '▶️ 開啟自轉';
+  poseBtn.textContent = '🔄 企於卡面';
 
   function pauseAndAlignSpin() {
     if (autoSpin) {
       autoSpin = false;
       spinBtn.classList.add('active');
-      spinBtn.textContent = '▶️ 恢復自轉';
+      spinBtn.textContent = '▶️ 開啟自轉';
     }
     spinGroup.rotation.y = 0;
   }
@@ -87,7 +92,7 @@ export function setupControls(ctx) {
   spinBtn.addEventListener('click', () => {
     autoSpin = !autoSpin;
     spinBtn.classList.toggle('active', !autoSpin);
-    spinBtn.textContent = autoSpin ? '⏸️ 暫停自轉' : '▶️ 恢復自轉';
+    spinBtn.textContent = autoSpin ? '⏸️ 暫停自轉' : '▶️ 開啟自轉';
   });
 
   resetBtn.addEventListener('click', () => {
@@ -100,14 +105,17 @@ export function setupControls(ctx) {
     spinGroup.rotation.y = 0;
     autoSpin = false;
     spinBtn.classList.add('active');
-    spinBtn.textContent = '▶️ 恢復自轉';
+    spinBtn.textContent = '▶️ 開啟自轉';
+    standOnCard90 = true;
+    orientGroup.rotation.x = Math.PI / 2;
+    poseBtn.textContent = '🔄 企於卡面';
     applyAdjustments();
   });
 
   poseBtn.addEventListener('click', () => {
-    tabletopTilt = !tabletopTilt;
-    orientGroup.rotation.x = tabletopTilt ? 0.22 : 0;
-    poseBtn.textContent = tabletopTilt ? '🔄 企於卡面' : '🔄 貼齊正面';
+    standOnCard90 = !standOnCard90;
+    orientGroup.rotation.x = standOnCard90 ? Math.PI / 2 : 0;
+    poseBtn.textContent = standOnCard90 ? '🔄 企於卡面' : '🔄 貼齊正面';
   });
 
   pinBtn.addEventListener('click', () => {
@@ -119,7 +127,7 @@ export function setupControls(ctx) {
       anchorGroup.visible = true;
       if (anchorGroup.position.lengthSq() === 0) {
         anchorGroup.position.set(0, -0.35, -3.2);
-        anchorGroup.quaternion.identity();
+        anchorGroup.rotation.set(-Math.PI / 2, 0, 0, 'ZXY');
       }
     }
   });
@@ -149,7 +157,6 @@ export function setupControls(ctx) {
     photoModal.style.display = 'flex';
   }
 
-  // Standard Photo Capture
   snapBtn.addEventListener('click', () => {
     if (video.readyState < video.HAVE_ENOUGH_DATA) return;
     flashLayer.style.opacity = '0.85';
@@ -181,7 +188,6 @@ export function setupControls(ctx) {
     out.toBlob((blob) => showCapturedBlob(blob, 'LNSS_OpenDay_AR'), 'image/png');
   });
 
-  // 9:16 IG / WhatsApp Story Poster Generator
   function generateStoryPoster() {
     if (video.readyState < video.HAVE_ENOUGH_DATA) return;
     flashLayer.style.opacity = '0.85';
@@ -195,7 +201,6 @@ export function setupControls(ctx) {
     out.height = ph;
     const c2d = out.getContext('2d');
 
-    // 1. Camera feed + 3D AR overlay using identical cover-crop scaling (prevents stretching)
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     const vcs = Math.max(pw / vw, ph / vh);
@@ -210,7 +215,6 @@ export function setupControls(ctx) {
       arCanvas.height * acs
     );
 
-    // 2. Top Story Banner
     const topGrad = c2d.createLinearGradient(0, 0, 0, 260);
     topGrad.addColorStop(0, 'rgba(15, 23, 42, 0.88)');
     topGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
@@ -226,7 +230,6 @@ export function setupControls(ctx) {
     c2d.font = '700 32px -apple-system, "PingFang HK", "Microsoft JhengHei", sans-serif';
     c2d.fillText('🚀 501室 AI × WebAR 創科造物站', pw / 2, 156);
 
-    // 3. Bottom Story Footer & Call-to-Action
     const botGrad = c2d.createLinearGradient(0, ph - 340, 0, ph);
     botGrad.addColorStop(0, 'rgba(15, 23, 42, 0)');
     botGrad.addColorStop(0.4, 'rgba(15, 23, 42, 0.86)');
@@ -296,7 +299,7 @@ export function setupControls(ctx) {
       spinGroup.rotation.y = 0;
       autoSpin = false;
       spinBtn.classList.add('active');
-      spinBtn.textContent = '▶️ 恢復自轉';
+      spinBtn.textContent = '▶️ 開啟自轉';
       curRy = wrapDeg(parseFloat(rotySlider.value) + extra);
       rotySlider.value = String(Math.round(curRy));
     }
