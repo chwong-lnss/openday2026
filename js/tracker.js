@@ -73,24 +73,45 @@ export function computeStable25DPose(screenPts, sw, sh, focalPx) {
   cx *= 0.25;
   cy *= 0.25;
 
-  const e0 = Math.hypot(screenPts[1].x - screenPts[0].x, screenPts[1].y - screenPts[0].y);
-  const e1 = Math.hypot(screenPts[2].x - screenPts[1].x, screenPts[2].y - screenPts[1].y);
-  const e2 = Math.hypot(screenPts[3].x - screenPts[2].x, screenPts[3].y - screenPts[2].y);
-  const e3 = Math.hypot(screenPts[0].x - screenPts[3].x, screenPts[0].y - screenPts[3].y);
-  const qrSizePx = (e0 + e1 + e2 + e3) * 0.25;
+  const topEdge = Math.hypot(screenPts[1].x - screenPts[0].x, screenPts[1].y - screenPts[0].y);
+  const rightEdge = Math.hypot(screenPts[2].x - screenPts[1].x, screenPts[2].y - screenPts[1].y);
+  const bottomEdge = Math.hypot(screenPts[3].x - screenPts[2].x, screenPts[3].y - screenPts[2].y);
+  const leftEdge = Math.hypot(screenPts[0].x - screenPts[3].x, screenPts[0].y - screenPts[3].y);
+
+  const avgH = (topEdge + bottomEdge) * 0.5;
+  const avgV = (leftEdge + rightEdge) * 0.5;
+  const qrSizePx = Math.max(avgH, avgV); // 用較長邊作距離基準，避免傾斜時公仔縮細
 
   if (!Number.isFinite(qrSizePx) || qrSizePx < 18) return null;
 
-  // Clamp depth safely so small QR noise never causes scale explosions
+  // 1. 深度與 3D 位置（安全限制範圍）
   const rawDepth = focalPx / qrSizePx;
   const depth = Math.min(12.0, Math.max(1.4, rawDepth));
-
   const worldX = ((cx - sw * 0.5) / focalPx) * depth;
   const worldY = -((cy - sh * 0.5) / focalPx) * depth;
   const worldZ = -depth;
 
+  // 2. 平面旋轉 Roll (Z軸)：平均上下兩邊角度，極度穩定
+  const angTop = Math.atan2(screenPts[1].y - screenPts[0].y, screenPts[1].x - screenPts[0].x);
+  const angBot = Math.atan2(screenPts[2].y - screenPts[3].y, screenPts[2].x - screenPts[3].x);
+  let roll = -Math.atan2(
+    Math.sin(angTop) + Math.sin(angBot),
+    Math.cos(angTop) + Math.cos(angBot)
+  );
+
+  // 3. 前後傾斜 Pitch (X軸)：由上下邊長縮短比例推算，限制在 ±55° 內防翻轉
+  const vhRatio = Math.min(1.0, Math.max(0.35, avgV / Math.max(avgH, 1)));
+  const pitchMag = Math.acos(vhRatio);
+  const pitchDir = bottomEdge >= topEdge ? -1 : 1; // 卡片平放向鏡頭傾為負
+  const pitch = Math.max(-0.96, Math.min(0.96, pitchDir * pitchMag));
+
+  // 4. 左右偏轉 Yaw (Y軸)：由左右邊長差異推算，限制在 ±45° 內
+  const lrDiff = (rightEdge - leftEdge) / Math.max(avgV, 1);
+  const yaw = Math.max(-0.78, Math.min(0.78, lrDiff * 2.2));
+
   return {
     pos: new THREE.Vector3(worldX, worldY, worldZ),
+    tilt: { pitch, yaw, roll },
     cx,
     cy,
     qrSizePx
