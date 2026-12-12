@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>501室 AR 攤位工作台 — 零金鑰外洩安全版</title>
+  <title>501室 AR 攤位工作台</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -51,7 +51,7 @@
 <body>
 <div class="card">
   <h2>🚀 501室 WebAR 雙線出碼工作台</h2>
-  <p class="sub">零金鑰放上 GitHub 安全版 ｜ 實體卡永久免 Key 讀取 3D 模型</p>
+  <p class="sub">雙電腦雲端即時同步隊列 ｜ 實體卡永久免 Key 讀取 3D 模型</p>
 
   <div id="key-bar" class="key-bar">
     <span id="key-status" class="key-status">🔒 未載入本機上傳金鑰（請匯入 onsite-secret.key.json）</span>
@@ -80,11 +80,11 @@
   <div class="sec-title" style="margin-top:22px;">
     <span>
       2️⃣ 待綁定號碼隊列
-      <span id="sync-meta" class="sync-meta">🟢 每 5 秒自動檢查 Supabase</span>
+      <span id="sync-meta" class="sync-meta">☁️ 雙電腦每 4 秒自動同步</span>
     </span>
     <div style="display:flex;gap:6px;">
       <button type="button" id="add-only-btn" class="btn-mini" style="background:#0284c7;">➕ 只加入隊列</button>
-      <button type="button" id="sync-now-btn" class="btn-mini" style="background:#059669;">🔄 立即檢查</button>
+      <button type="button" id="sync-now-btn" class="btn-mini" style="background:#059669;">🔄 立即同步</button>
       <button type="button" id="clear-q-btn" class="btn-mini" style="background:#94a3b8;">清空清單</button>
     </div>
   </div>
@@ -106,7 +106,8 @@
 
   const PREFIX = 'lnss26_safe_';
   const KEY_STORAGE = PREFIX + 'onsite_pub_key';
-  const POLL_INTERVAL_MS = 5000;
+  const QUEUE_FILE = '_queue.json';
+  const POLL_INTERVAL_MS = 4000;
 
   const idInput = document.getElementById('model-id');
   const keyBar = document.getElementById('key-bar');
@@ -118,8 +119,9 @@
 
   if (localStorage.getItem(PREFIX + 'id')) idInput.value = localStorage.getItem(PREFIX + 'id');
   let queueItems = JSON.parse(localStorage.getItem(PREFIX + 'queue') || 'null') || [];
+  let clearedAt = parseInt(localStorage.getItem(PREFIX + 'clearedAt') || '0', 10) || 0;
   let activeUploadId = null;
-  let isChecking = false;
+  let isSyncing = false;
 
   function getOnsiteKey() { return (localStorage.getItem(KEY_STORAGE) || '').trim(); }
 
@@ -127,10 +129,10 @@
     const k = getOnsiteKey();
     if (k) {
       keyBar.classList.add('ready');
-      keyStatus.textContent = `🟢 本機金鑰已就緒（${k.slice(0, 18)}...｜僅存於此電腦）`;
+      keyStatus.textContent = `🟢 本機金鑰已就緒（${k.slice(0, 18)}...｜已啟用雙機雲端同步）`;
     } else {
       keyBar.classList.remove('ready');
-      keyStatus.textContent = '🔒 未載入本機上傳金鑰（請匯入 onsite-secret.key.json）';
+      keyStatus.textContent = '🔒 未載入本機上傳金鑰（僅可唯讀同步隊列；匯入金鑰後可上傳）';
     }
   }
 
@@ -144,12 +146,13 @@
       if (!k) throw new Error('找不到 SUPABASE_PUBLISHABLE_KEY');
       localStorage.setItem(KEY_STORAGE, k);
       refreshKeyUi();
+      syncAllWithSupabase(true);
     } catch (err) { alert('讀取金鑰檔失敗：' + err.message); }
   });
 
   document.getElementById('manual-key-btn').addEventListener('click', () => {
     const k = prompt('請貼上 Supabase Publishable Key（sb_publishable_...）：', getOnsiteKey());
-    if (k && k.trim()) { localStorage.setItem(KEY_STORAGE, k.trim()); refreshKeyUi(); }
+    if (k && k.trim()) { localStorage.setItem(KEY_STORAGE, k.trim()); refreshKeyUi(); syncAllWithSupabase(true); }
   });
 
   document.getElementById('wipe-key-btn').addEventListener('click', () => {
@@ -168,10 +171,154 @@
     document.getElementById('qr-label').textContent = `LNSS #${id}`;
   }
 
-  function saveQueue() {
-    const clean = queueItems.slice(0, 40).map(({ uploading, ...rest }) => rest);
-    localStorage.setItem(PREFIX + 'queue', JSON.stringify(clean));
+  function cleanItemsForSave(items) {
+    return items.slice(0, 40).map(({ uploading, ...rest }) => rest);
+  }
+
+  function saveQueueLocal() {
+    localStorage.setItem(PREFIX + 'queue', JSON.stringify(cleanItemsForSave(queueItems)));
+    localStorage.setItem(PREFIX + 'clearedAt', String(clearedAt));
     renderQueue();
+  }
+
+  // --- Cross-PC Cloud Queue Sync via Supabase Storage (_queue.json) ---
+  async function fetchRemoteQueue() {
+    try {
+      const res = await fetch(`${CONFIG.MODEL_BASE_URL}/${QUEUE_FILE}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.items)) return null;
+      return { clearedAt: Number(data.clearedAt) || 0, items: data.items };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function mergeQueues(remote) {
+    if (!remote) return false;
+    const prevSnapshot = JSON.stringify(cleanItemsForSave(queueItems));
+    const prevCleared = clearedAt;
+
+    clearedAt = Math.max(clearedAt, remote.clearedAt || 0);
+    const map = new Map();
+
+    const addIfValid = (item) => {
+      if (!item || !item.id) return;
+      const issuedAt = Number(item.issuedAt) || 0;
+      if (issuedAt > 0 && issuedAt <= clearedAt) return;
+      const existing = map.get(item.id);
+      if (!existing) {
+        map.set(item.id, { ...item, issuedAt: issuedAt || Date.now(), updatedAt: Number(item.updatedAt) || issuedAt || Date.now() });
+      } else {
+        // Keep whichever entry is newer, and never clobber an active local upload
+        if (existing.uploading) return;
+        const incomingNewer = (Number(item.updatedAt) || 0) > (Number(existing.updatedAt) || 0);
+        const merged = incomingNewer ? { ...existing, ...item } : { ...item, ...existing };
+        merged.issuedAt = Math.max(Number(existing.issuedAt) || 0, issuedAt);
+        merged.updatedAt = Math.max(Number(existing.updatedAt) || 0, Number(item.updatedAt) || 0);
+        map.set(item.id, merged);
+      }
+    };
+
+    queueItems.forEach(addIfValid);
+    remote.items.forEach(addIfValid);
+
+    queueItems = Array.from(map.values())
+      .sort((a, b) => (b.issuedAt || 0) - (a.issuedAt || 0))
+      .slice(0, 40);
+
+    const nextSnapshot = JSON.stringify(cleanItemsForSave(queueItems));
+    return prevSnapshot !== nextSnapshot || prevCleared !== clearedAt;
+  }
+
+  async function pushRemoteQueue() {
+    const k = getOnsiteKey();
+    if (!k) return;
+    const payload = JSON.stringify({ clearedAt, items: cleanItemsForSave(queueItems) });
+    const client = window.supabase.createClient(CONFIG.SUPABASE_URL, k);
+
+    // Try standard JSON MIME type first; fallback to model/gltf-binary if bucket restricts MIME types
+    const tryUpload = (mime) => client.storage.from(CONFIG.BUCKET_NAME).upload(
+      QUEUE_FILE,
+      new Blob([payload], { type: mime }),
+      { contentType: mime, cacheControl: '0', upsert: true }
+    );
+
+    const { error } = await tryUpload('application/json');
+    if (error) {
+      await tryUpload('model/gltf-binary');
+    }
+  }
+
+  async function pullMergeAndPush() {
+    const remote = await fetchRemoteQueue();
+    mergeQueues(remote);
+    saveQueueLocal();
+    await pushRemoteQueue();
+  }
+
+  // --- Real-time .glb Existence Check ---
+  async function checkModelInSupabase(id) {
+    try {
+      const res = await fetch(
+        `${CONFIG.MODEL_BASE_URL}/${encodeURIComponent(id)}.glb?t=${Date.now()}`,
+        { method: 'HEAD', cache: 'no-store' }
+      );
+      if (!res.ok) return { exists: false };
+      const bytes = parseInt(res.headers.get('content-length') || '0', 10);
+      return { exists: true, sizeMb: bytes > 0 ? (bytes / 1024 / 1024).toFixed(1) : null };
+    } catch (_) {
+      return { exists: null };
+    }
+  }
+
+  async function syncAllWithSupabase(forceAll = false) {
+    if (isSyncing) return;
+    isSyncing = true;
+    syncNowBtn.disabled = true;
+
+    try {
+      // 1. Pull latest queue list from the other PC
+      const remote = await fetchRemoteQueue();
+      let changed = mergeQueues(remote);
+
+      // 2. Check Supabase Storage for .glb files of pending items
+      const targets = queueItems.filter(item => !item.uploading && (forceAll || !item.done));
+      if (targets.length) {
+        await Promise.all(targets.map(async (item) => {
+          const result = await checkModelInSupabase(item.id);
+          if (item.uploading || result.exists === null) return;
+          if (result.exists) {
+            const sizeTxt = result.sizeMb ? ` (${result.sizeMb} MB)` : '';
+            const newStatus = `✅ Supabase 已上傳${sizeTxt}`;
+            if (!item.done || item.status !== newStatus) {
+              item.done = true;
+              item.status = newStatus;
+              item.updatedAt = Date.now();
+              changed = true;
+            }
+          } else if (forceAll && item.done) {
+            item.done = false;
+            item.status = item.mode === 'phone' ? '📱 等待訪客手機上傳...' : '⏳ 等待 Tripo .glb 上傳...';
+            item.updatedAt = Date.now();
+            changed = true;
+          }
+        }));
+      }
+
+      if (changed) saveQueueLocal();
+
+      const t = new Date().toLocaleTimeString('zh-HK', { hour12: false });
+      const pendingCount = queueItems.filter(x => !x.done).length;
+      syncMeta.textContent = queueItems.length === 0
+        ? `☁️ 雙機已連線（${t}）`
+        : pendingCount > 0
+          ? `☁️ 雙機已同步｜尚欠 ${pendingCount} 個（${t}）`
+          : `🟢 雙機已同步｜全部已上傳（${t}）`;
+    } finally {
+      isSyncing = false;
+      syncNowBtn.disabled = false;
+    }
   }
 
   function showGuestSelfUploadModal(id) {
@@ -187,95 +334,38 @@
 
   document.getElementById('close-modal-btn').addEventListener('click', () => {
     document.getElementById('guest-qr-modal').style.display = 'none';
-    syncQueueWithSupabase(false);
+    syncAllWithSupabase(false);
   });
 
-  function issueCard(mode, autoIncrement = true) {
+  async function issueCard(mode, autoIncrement = true) {
     const id = sanitizeId(idInput.value);
     if (mode === 'phone' && !showGuestSelfUploadModal(id)) return;
+    const now = Date.now();
     queueItems = queueItems.filter(x => x.id !== id);
     queueItems.unshift({
       id,
       mode,
       status: mode === 'phone' ? '📱 等待訪客手機上傳...' : '⏳ 等待 Tripo .glb 上傳...',
-      done: false
+      done: false,
+      issuedAt: now,
+      updatedAt: now
     });
-    saveQueue();
+    saveQueueLocal();
+
     if (autoIncrement) {
       const num = parseInt(id, 10);
       idInput.value = isNaN(num) ? '001' : String(num + 1).padStart(3, '0');
       makeQR();
     }
-    syncQueueWithSupabase(false);
-  }
 
-  /**
-   * Checks Supabase public storage with a zero-byte HEAD request.
-   * Works across separate computers even without importing the upload key.
-   */
-  async function checkModelInSupabase(id) {
-    try {
-      const res = await fetch(
-        `${CONFIG.MODEL_BASE_URL}/${encodeURIComponent(id)}.glb?t=${Date.now()}`,
-        { method: 'HEAD', cache: 'no-store' }
-      );
-      if (!res.ok) return { exists: false };
-      const bytes = parseInt(res.headers.get('content-length') || '0', 10);
-      return { exists: true, sizeMb: bytes > 0 ? (bytes / 1024 / 1024).toFixed(1) : null };
-    } catch (_) {
-      return { exists: null }; // Network error — keep current state
-    }
-  }
-
-  async function syncQueueWithSupabase(forceAll = false) {
-    if (isChecking || !queueItems.length) return;
-    const targets = queueItems.filter(item => !item.uploading && (forceAll || !item.done));
-    if (!targets.length) {
-      const t = new Date().toLocaleTimeString('zh-HK', { hour12: false });
-      syncMeta.textContent = `🟢 全部已上傳（${t}）`;
-      return;
-    }
-
-    isChecking = true;
-    syncNowBtn.disabled = true;
-    syncMeta.textContent = '⏳ 正在檢查 Supabase...';
-
-    let changed = false;
-    await Promise.all(targets.map(async (item) => {
-      const result = await checkModelInSupabase(item.id);
-      if (item.uploading || result.exists === null) return;
-
-      if (result.exists) {
-        const sizeTxt = result.sizeMb ? ` (${result.sizeMb} MB)` : '';
-        const newStatus = `✅ Supabase 已上傳${sizeTxt}`;
-        if (!item.done || item.status !== newStatus) {
-          item.done = true;
-          item.status = newStatus;
-          changed = true;
-        }
-      } else if (forceAll && item.done) {
-        item.done = false;
-        item.status = item.mode === 'phone' ? '📱 等待訪客手機上傳...' : '⏳ 等待 Tripo .glb 上傳...';
-        changed = true;
-      }
-    }));
-
-    if (changed) saveQueue();
-
-    const t = new Date().toLocaleTimeString('zh-HK', { hour12: false });
-    const pendingCount = queueItems.filter(x => !x.done).length;
-    syncMeta.textContent = pendingCount > 0
-      ? `🟢 即時監測中：尚欠 ${pendingCount} 個（${t}）`
-      : `🟢 全部已上傳（${t}）`;
-
-    isChecking = false;
-    syncNowBtn.disabled = false;
+    await pullMergeAndPush();
+    syncAllWithSupabase(false);
   }
 
   function renderQueue() {
     const listEl = document.getElementById('queue-list');
     if (!queueItems.length) {
-      listEl.innerHTML = '<div style="font-size:0.84rem;color:#64748b;text-align:center;padding:12px;">尚未派發卡片，印卡後按上方「2A / 2B」即會顯示於此</div>';
+      listEl.innerHTML = '<div style="font-size:0.84rem;color:#64748b;text-align:center;padding:12px;">尚未派發卡片，入口電腦按「2A / 2B」後，兩部電腦會自動同步顯示於此</div>';
       return;
     }
     listEl.innerHTML = '';
@@ -318,22 +408,26 @@
       if (row) {
         row.status = `✅ Supabase 已上傳 (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
         row.done = true;
+        row.updatedAt = Date.now();
       }
     } catch (err) {
       if (row) { row.status = `❌ 失敗：${err.message || err}`; row.done = false; }
     } finally {
       if (row) row.uploading = false;
     }
-    saveQueue();
+    saveQueueLocal();
+    await pullMergeAndPush();
   });
 
   document.getElementById('add-only-btn').addEventListener('click', () => issueCard('ai', false));
-  syncNowBtn.addEventListener('click', () => syncQueueWithSupabase(true));
-  document.getElementById('clear-q-btn').addEventListener('click', () => {
-    if (confirm('確定清空目前待綁定隊列顯示嗎？')) {
+  syncNowBtn.addEventListener('click', () => syncAllWithSupabase(true));
+  document.getElementById('clear-q-btn').addEventListener('click', async () => {
+    if (confirm('確定清空兩部電腦的待綁定隊列顯示嗎？（已上傳的 3D 模型不會被刪除）')) {
+      clearedAt = Date.now();
       queueItems = [];
-      saveQueue();
-      syncMeta.textContent = '🟢 每 5 秒自動檢查 Supabase';
+      saveQueueLocal();
+      await pushRemoteQueue();
+      syncMeta.textContent = '☁️ 雙機已清空清單';
     }
   });
 
@@ -345,14 +439,14 @@
   refreshKeyUi();
   makeQR();
   renderQueue();
-  syncQueueWithSupabase(true);
+  syncAllWithSupabase(true);
 
   setInterval(() => {
-    if (!document.hidden) syncQueueWithSupabase(false);
+    if (!document.hidden) syncAllWithSupabase(false);
   }, POLL_INTERVAL_MS);
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) syncQueueWithSupabase(false);
+    if (!document.hidden) syncAllWithSupabase(false);
   });
 </script>
 </body>
